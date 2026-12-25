@@ -1,4 +1,4 @@
-const CACHE_NAME = "sutra-shell-v1";
+const CACHE_NAME = "sutra-shell-v2";
 const SHELL_ASSETS = [
   "/",
   "/ask",
@@ -29,8 +29,13 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Never cache API calls or non-GET requests
-  if (request.method !== "GET" || url.pathname.startsWith("/api/")) {
+  // Only handle same-origin GET requests; never cache API routes or HMR traffic
+  if (
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_next/webpack-hmr")
+  ) {
     return;
   }
 
