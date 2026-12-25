@@ -1,0 +1,141 @@
+"use client";
+
+import { Pause, Play, Square } from "lucide-react";
+import { formatTimerPadded } from "@/lib/format";
+
+interface VoiceRecordingSheetProps {
+  open: boolean;
+  isPaused: boolean;
+  elapsedSec: number;
+  levels: number[];
+  languageLabel: string;
+  isProcessing?: boolean;
+  error?: string | null;
+  onCancel: () => void;
+  onStopAndSave: () => void;
+  onTogglePause: () => void;
+}
+
+export function VoiceRecordingSheet({
+  open,
+  isPaused,
+  elapsedSec,
+  levels,
+  languageLabel,
+  isProcessing = false,
+  error,
+  onCancel,
+  onStopAndSave,
+  onTogglePause,
+}: VoiceRecordingSheetProps) {
+  if (!open) return null;
+
+  return (
+    <>
+      {/* Dimmed Backdrop */}
+      <div
+        aria-hidden="true"
+        onClick={!isProcessing ? onCancel : undefined}
+        className="fixed inset-0 bg-primary/40 z-40"
+      />
+
+      {/* Elevated Bottom Sheet */}
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Active Voice Recording"
+        className="sheet-enter fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[680px] z-50 bg-surface-card rounded-t-sheet border-t border-x border-outline px-2xl pt-md pb-3xl flex flex-col gap-2xl"
+      >
+        {/* Sheet Handle */}
+        <div className="w-10 h-1 rounded-full bg-outline mx-auto" />
+
+        {/* Top Indicator Row */}
+        <div className="flex items-center justify-between gap-md">
+          <div className="inline-flex items-center gap-sm">
+            <span
+              className={`inline-block w-2.5 h-2.5 rounded-full bg-recording ${
+                !isPaused && !isProcessing ? "rec-dot" : "opacity-50"
+              }`}
+            />
+            <span className="font-mono text-mono-xs text-on-surface tabular-nums">
+              {isProcessing ? "CLEANING..." : formatTimerPadded(elapsedSec)}
+            </span>
+          </div>
+          <span className="inline-flex items-center rounded-full bg-surface-subtle text-on-surface-subtle border border-outline px-md py-xs font-mono text-mono-xs uppercase">
+            {languageLabel}
+          </span>
+        </div>
+
+        {/* Real-Time Audio Waveform */}
+        <div className="py-lg flex flex-col items-center gap-lg">
+          <div aria-hidden="true" className="flex items-center justify-center gap-1 h-20">
+            {levels.map((level, idx) => {
+              const heightPx = Math.round(14 + level * 66);
+              const isPeak = level > 0.55;
+              const isLow = level < 0.3;
+              return (
+                <span
+                  key={idx}
+                  style={{ height: `${heightPx}px` }}
+                  className={`w-1 rounded-full transition-[height] duration-75 ${
+                    isProcessing
+                      ? "bg-outline"
+                      : isPeak
+                      ? "bg-primary"
+                      : isLow
+                      ? "bg-outline"
+                      : "bg-on-surface-muted"
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <p className="font-body text-body-sm text-on-surface-muted text-center text-pretty max-w-[280px]">
+            {isProcessing
+              ? "Running Sarvam Dictate cleanup and Prism auto-filing…"
+              : error
+              ? error
+              : "Speak naturally. Self-corrections and fillers will be cleaned automatically."}
+          </p>
+        </div>
+
+        {/* Bottom Controls */}
+        <div className="flex items-center justify-between gap-lg pt-sm">
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={onCancel}
+            className="inline-flex items-center justify-center rounded-full bg-transparent text-on-surface-muted px-lg py-sm font-label text-label-md hover:text-on-surface hover:bg-surface-subtle disabled:opacity-40 transition-colors duration-state-change"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={onStopAndSave}
+            aria-label="Stop and save recording"
+            className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-recording text-on-recording disabled:opacity-50 transition-transform duration-state-change hover:opacity-90 active:scale-95"
+          >
+            <Square className="w-6 h-6 fill-current" strokeWidth={0} />
+          </button>
+
+          <button
+            type="button"
+            disabled={isProcessing}
+            onClick={onTogglePause}
+            aria-label={isPaused ? "Resume recording" : "Pause recording"}
+            className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-subtle text-on-surface border border-outline hover:bg-outline disabled:opacity-40 transition-colors duration-state-change"
+          >
+            {isPaused ? (
+              <Play className="w-5 h-5 fill-current" strokeWidth={1.75} />
+            ) : (
+              <Pause className="w-5 h-5" strokeWidth={1.75} />
+            )}
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}

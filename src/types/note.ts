@@ -1,0 +1,81 @@
+export type NoteCategory = "Action Item" | "Idea" | "Reading" | "Personal";
+
+export type MemoryTier = "ephemeral" | "episodic" | "evergreen";
+
+export type NoteSource = "voice" | "scan" | "text";
+
+export interface NoteRecord {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  source: NoteSource;
+  title: string;
+  cleanText: string;
+  rawTranscript?: string;
+  category: NoteCategory;
+  categoryConfidence?: number;
+  memoryTier: MemoryTier;
+  tierConfidence?: number;
+  isActionable: boolean;
+  actionableConfidence?: number;
+  urgency: number; // 1..5
+  needsReview: boolean;
+  isDone: boolean;
+  deleteAt?: number; // set to Date.now() + 24h when ephemeral note is checked off
+  audioBlob?: Blob;
+  audioDurationSec?: number;
+  audioMimeType?: string;
+  imageBlob?: Blob;
+  imageUrl?: string; // used for seeded Stitch sample images under /images/
+  isDoc?: boolean; // true for scanned pages/handwritten notes shown under Docs chip
+  scanKind?: "label" | "document" | "reading" | "checklist";
+  itemLabel?: string; // crisp 1-line name for scanned products/medicines/labels
+}
+
+export type ScanKind = "label" | "document" | "reading" | "checklist";
+export type LabelIntent = "buy" | "take" | "log";
+
+export interface DistillResult {
+  kind: ScanKind;
+  itemLabel: string;
+  cleanMarkdown: string;
+  detailsSummary: string;
+  suggestedIntent: LabelIntent;
+}
+
+export interface ClassificationResult {
+  category: NoteCategory;
+  categoryConfidence: number;
+  memoryTier: MemoryTier;
+  tierConfidence: number;
+  isActionable: boolean;
+  actionableConfidence: number;
+  urgency: number;
+  needsReview: boolean;
+}
+
+export interface DictateResult {
+  rawTranscript: string;
+  cleanText: string;
+  corrections?: Array<{ heard: string; wrote: string; source?: string }>;
+  degraded?: string | null;
+}
+
+export interface ScanResult {
+  extractedMarkdown: string;
+  pageCount: number;
+}
+
+export interface AppSettings {
+  customVocabulary: string[];
+  autoFileHighConfidence: boolean;
+  keepScreenAwake: boolean;
+  defaultLanguage: string; // "auto" | "en-IN" | "hi-IN"
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  customVocabulary: ["WebRTC", "Next.js", "Sarvam", "Playwright", "Vercel"],
+  autoFileHighConfidence: true,
+  keepScreenAwake: true,
+  defaultLanguage: "auto",
+};
