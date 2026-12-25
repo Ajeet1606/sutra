@@ -21,7 +21,7 @@ interface ChatMessage {
   error?: boolean;
 }
 
-const QUICK_PROMPTS = ["Summarize today", "List open tasks", "Find WebRTC notes"];
+const QUICK_PROMPTS = ["Recap recent events", "Key ideas & quotes", "What did I scan?"];
 
 export default function AskYourNotesPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -221,7 +221,8 @@ export default function AskYourNotesPage() {
             <div className="flex items-center gap-1.5 text-on-surface-muted">
               <Sparkles className="w-4 h-4" strokeWidth={1.75} />
               <span className="font-mono text-mono-xs uppercase">
-                SARVAM 105B · {eligibleNotes.length} LONG-TERM SOURCES
+                SARVAM 105B · {eligibleNotes.length} LONG-TERM{" "}
+                {eligibleNotes.length === 1 ? "SOURCE" : "SOURCES"}
               </span>
             </div>
             <p className="font-body text-body-md text-on-surface text-pretty">
@@ -302,7 +303,13 @@ export default function AskYourNotesPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Ask anything across ${eligibleNotes.length} notes...`}
+            placeholder={
+              eligibleNotes.length === 0
+                ? "Add evergreen or episodic notes to search..."
+                : `Ask anything across ${eligibleNotes.length} ${
+                    eligibleNotes.length === 1 ? "note" : "notes"
+                  }...`
+            }
             className="flex-1 border-0 bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-on-surface-muted focus:outline-none"
           />
           <button

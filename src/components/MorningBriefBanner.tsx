@@ -2,7 +2,7 @@
 
 import { Loader2, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, getBriefPeriod } from "@/lib/format";
 import { loadSettings } from "@/lib/settings";
 import { NoteRecord } from "@/types/note";
 
@@ -17,7 +17,16 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
   const [durationSec, setDurationSec] = useState(0);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [cachedKey, setCachedKey] = useState<string>("");
+  const [briefLabel, setBriefLabel] = useState<string>("DAILY BRIEF");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Sync label with user's local clock on mount (avoids SSR hydration mismatch)
+  useEffect(() => {
+    const updateLabel = () => setBriefLabel(getBriefPeriod(new Date().getHours()).label);
+    updateLabel();
+    const timer = setInterval(updateLabel, 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -53,7 +62,8 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
   });
 
   const topThree = urgentTasks.slice(0, 3);
-  const taskSignature = topThree.map((t) => `${t.id}:${t.updatedAt}`).join("|");
+  const currentPeriod = briefLabel;
+  const taskSignature = `${currentPeriod}|${topThree.map((t) => `${t.id}:${t.updatedAt}`).join("|")}`;
 
   useEffect(() => {
     return () => {
@@ -81,6 +91,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
     setIsLoading(true);
     try {
       const settings = loadSettings();
+      const localHour = new Date().getHours();
       const res = await fetch("/api/brief", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -91,6 +102,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
             urgency: t.urgency,
           })),
           languageCode: settings.defaultLanguage,
+          localHour,
         }),
       });
 
@@ -102,7 +114,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
       };
 
       if (!res.ok || !data.audioBase64) {
-        throw new Error(data.error || "Could not generate Morning Brief audio.");
+        throw new Error(data.error || "Could not generate brief audio.");
       }
 
       const binary = atob(data.audioBase64);
@@ -126,7 +138,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
           .catch(() => setIsPlaying(false));
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to play Morning Brief.";
+      const msg = err instanceof Error ? err.message : "Failed to play brief.";
       onError?.(msg);
     } finally {
       setIsLoading(false);
@@ -142,7 +154,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
   return (
     <article className="relative overflow-hidden rounded-card bg-primary text-on-primary px-lg py-md flex items-center justify-between gap-md">
       <div className="flex flex-col gap-xs min-w-0">
-        <span className="font-mono text-mono-xs uppercase opacity-75">MORNING BRIEF</span>
+        <span className="font-mono text-mono-xs uppercase opacity-75">{briefLabel}</span>
         <p className="font-title text-title-md text-on-primary truncate">{heading}</p>
       </div>
       <footer>
@@ -150,7 +162,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
           type="button"
           onClick={handleTogglePlay}
           disabled={isLoading}
-          aria-label={isPlaying ? "Pause Morning Brief" : "Play Morning Brief"}
+          aria-label={isPlaying ? "Pause daily brief" : "Play daily brief"}
           className="inline-flex items-center gap-1.5 rounded-full bg-surface-card text-on-surface px-md py-xs font-mono text-mono-xs tabular-nums transition-transform duration-state-change active:scale-95 disabled:opacity-75"
         >
           {isLoading ? (

@@ -104,3 +104,20 @@ export function parseBulletLines(text: string): Array<{
       return { kind: "text" as const, content: line };
     });
 }
+
+export function getBriefPeriod(hour: number): {
+  label: string;
+  greeting: string;
+  timeframe: string;
+} {
+  if (hour >= 5 && hour < 12) {
+    return { label: "MORNING BRIEF", greeting: "Good morning", timeframe: "today" };
+  }
+  if (hour >= 12 && hour < 17) {
+    return { label: "AFTERNOON BRIEF", greeting: "Good afternoon", timeframe: "this afternoon" };
+  }
+  if (hour >= 17 && hour < 21) {
+    return { label: "EVENING BRIEF", greeting: "Good evening", timeframe: "this evening" };
+  }
+  return { label: "TONIGHT'S BRIEF", greeting: "Good evening", timeframe: "tonight" };
+}

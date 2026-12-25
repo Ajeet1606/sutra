@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getBriefPeriod } from "@/lib/format";
 import {
   SARVAM_BASE_URL,
   getSarvamApiKey,
@@ -17,9 +18,13 @@ export async function POST(request: NextRequest) {
   const apiKey = getSarvamApiKey();
   if (!apiKey) return missingKeyResponse();
 
-  let body: { tasks?: BriefTask[]; languageCode?: string };
+  let body: { tasks?: BriefTask[]; languageCode?: string; localHour?: number };
   try {
-    body = (await request.json()) as { tasks?: BriefTask[]; languageCode?: string };
+    body = (await request.json()) as {
+      tasks?: BriefTask[];
+      languageCode?: string;
+      localHour?: number;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
@@ -27,11 +32,15 @@ export async function POST(request: NextRequest) {
   const tasks = (Array.isArray(body.tasks) ? body.tasks : []).slice(0, 3);
   const languageCode =
     body.languageCode && body.languageCode !== "auto" ? body.languageCode : "en-IN";
+  const localHour =
+    typeof body.localHour === "number" && body.localHour >= 0 && body.localHour <= 23
+      ? body.localHour
+      : new Date().getHours();
+  const { greeting, timeframe } = getBriefPeriod(localHour);
 
   let script: string;
   if (tasks.length === 0) {
-    script =
-      "Good morning. Your Sutra inbox is calm and clear—you have no urgent tasks waiting today.";
+    script = `${greeting}. Your Sutra inbox is calm and clear—you have no urgent tasks waiting ${timeframe}.`;
   } else {
     const numbered = tasks.map((t, idx) => {
       const cleaned = (t.title || t.cleanText)
@@ -41,9 +50,9 @@ export async function POST(request: NextRequest) {
         .slice(0, 120);
       return `${idx === 0 ? "First" : idx === 1 ? "Second" : "Third"}: ${cleaned}.`;
     });
-    script = `Good morning. Here is your Sutra brief with ${tasks.length} urgent ${
+    script = `${greeting}. Here is your Sutra brief with ${tasks.length} urgent ${
       tasks.length === 1 ? "task" : "tasks"
-    } today. ${numbered.join(" ")} Take them one calm step at a time.`;
+    } for ${timeframe}. ${numbered.join(" ")} Take them one calm step at a time.`;
   }
 
   try {

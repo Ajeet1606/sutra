@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
           .join("\n\n---\n\n");
 
   const systemPrompt = [
-    "You are Sutra, a calm, concise personal notes assistant.",
+    `You are Sutra, a calm, concise personal notes assistant. Today is ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "short", day: "numeric" })}.`,
     "Answer the user's question strictly using the provided evergreen and episodic notes (ephemeral chores are excluded by design).",
     "Whenever you reference a fact from a note, include an inline citation formatted exactly as [Note · <timestampLabel>] matching the note's 'Cite as:' label.",
     "Keep answers crisp, grounded, and editorial—no hype or filler.",
