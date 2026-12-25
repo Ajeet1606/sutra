@@ -29,11 +29,12 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Only handle same-origin GET requests; never cache API routes or HMR traffic
+  // Only handle same-origin GET requests; never cache API, analytics, or HMR traffic
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_vercel/") ||
     url.pathname.startsWith("/_next/webpack-hmr")
   ) {
     return;
