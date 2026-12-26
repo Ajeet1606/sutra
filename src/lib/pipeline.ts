@@ -38,12 +38,13 @@ export async function classifyText(
 
 export async function dictateAudio(
   audioBlob: Blob,
-  filename: string
+  filename: string,
+  languageCodeOverride?: string
 ): Promise<DictateResult> {
   const settings = loadSettings();
   const form = new FormData();
   form.append("file", audioBlob, filename);
-  form.append("languageCode", settings.defaultLanguage || "auto");
+  form.append("languageCode", languageCodeOverride || settings.defaultLanguage || "auto");
   form.append("customVocabulary", JSON.stringify(settings.customVocabulary));
 
   const res = await fetch("/api/dictate", {
@@ -82,7 +83,8 @@ export async function distillScanMarkdown(rawMarkdown: string): Promise<DistillR
 export async function processAndSaveVoiceNote(
   audioBlob: Blob,
   durationSec: number,
-  mimeType: string
+  mimeType: string,
+  languageCodeOverride?: string
 ): Promise<NoteRecord> {
   const ext = mimeType.includes("mp4")
     ? "m4a"
@@ -92,7 +94,7 @@ export async function processAndSaveVoiceNote(
     ? "ogg"
     : "webm";
 
-  const dictated = await dictateAudio(audioBlob, `sutra-voice.${ext}`);
+  const dictated = await dictateAudio(audioBlob, `sutra-voice.${ext}`, languageCodeOverride);
   const cleanText = dictated.cleanText || dictated.rawTranscript;
   if (!cleanText) {
     throw new Error("No speech was detected in the recording.");

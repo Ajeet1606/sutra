@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
   outbound.append("file", audioFile, filename);
   outbound.append("model", "dictate-v1");
   outbound.append("language_code", languageCode === "auto" ? "hi-IN" : languageCode);
-  outbound.append("mode", "codemix");
+  outbound.append("mode", languageCode === "auto" ? "codemix" : "transcribe");
   outbound.append(
     "style",
     JSON.stringify({

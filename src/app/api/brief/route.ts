@@ -30,29 +30,58 @@ export async function POST(request: NextRequest) {
   }
 
   const tasks = (Array.isArray(body.tasks) ? body.tasks : []).slice(0, 3);
-  const languageCode =
-    body.languageCode && body.languageCode !== "auto" ? body.languageCode : "en-IN";
+  const rawLang = body.languageCode || "en-IN";
+  const mode: "en-IN" | "hi-IN" | "hinglish" =
+    rawLang === "hi-IN" ? "hi-IN" : rawLang === "auto" || rawLang === "hinglish" ? "hinglish" : "en-IN";
+  const ttsLanguageCode = mode === "en-IN" ? "en-IN" : "hi-IN";
+
   const localHour =
     typeof body.localHour === "number" && body.localHour >= 0 && body.localHour <= 23
       ? body.localHour
       : new Date().getHours();
-  const { greeting, timeframe } = getBriefPeriod(localHour);
+  const { greeting, timeframe, hindiGreeting, hindiTimeframe, hinglishTimeframe } =
+    getBriefPeriod(localHour);
+
+  const cleanedTasks = tasks.map((t) =>
+    (t.title || t.cleanText)
+      .replace(/^[-*•#\[\]xX\s]+/, "")
+      .replace(/\n+/g, ". ")
+      .trim()
+      .slice(0, 120)
+  );
 
   let script: string;
-  if (tasks.length === 0) {
-    script = `${greeting}. Your Sutra inbox is calm and clear—you have no urgent tasks waiting ${timeframe}.`;
+  if (mode === "hi-IN") {
+    if (cleanedTasks.length === 0) {
+      script = `${hindiGreeting}। आपका सूत्र इनबॉक्स शांत और साफ़ है—${hindiTimeframe} के लिए कोई ज़रूरी काम नहीं है।`;
+    } else {
+      const ordinals = ["पहला", "दूसरा", "तीसरा"];
+      const numbered = cleanedTasks.map((item, idx) => `${ordinals[idx] ?? "अगला"}: ${item}।`);
+      script = `${hindiGreeting}। ${hindiTimeframe} के लिए आपके ${cleanedTasks.length} ज़रूरी काम हैं। ${numbered.join(
+        " "
+      )} एक-एक करके आराम से पूरा करें।`;
+    }
+  } else if (mode === "hinglish") {
+    if (cleanedTasks.length === 0) {
+      script = `${greeting}! Aapka Sutra inbox bilkul clear hai—${hinglishTimeframe} ke liye koi urgent task pending nahi hai.`;
+    } else {
+      const ordinals = ["Pehla", "Doosra", "Teesra"];
+      const numbered = cleanedTasks.map((item, idx) => `${ordinals[idx] ?? "Agla"}: ${item}.`);
+      script = `${greeting}! ${hinglishTimeframe} ke liye aapke ${cleanedTasks.length} urgent ${
+        cleanedTasks.length === 1 ? "task hai" : "tasks hain"
+      }. ${numbered.join(" ")} Ek-ek karke calmly complete kar lo.`;
+    }
   } else {
-    const numbered = tasks.map((t, idx) => {
-      const cleaned = (t.title || t.cleanText)
-        .replace(/^[-*•#\[\]xX\s]+/, "")
-        .replace(/\n+/g, ". ")
-        .trim()
-        .slice(0, 120);
-      return `${idx === 0 ? "First" : idx === 1 ? "Second" : "Third"}: ${cleaned}.`;
-    });
-    script = `${greeting}. Here is your Sutra brief with ${tasks.length} urgent ${
-      tasks.length === 1 ? "task" : "tasks"
-    } for ${timeframe}. ${numbered.join(" ")} Take them one calm step at a time.`;
+    if (cleanedTasks.length === 0) {
+      script = `${greeting}. Your Sutra inbox is calm and clear—you have no urgent tasks waiting ${timeframe}.`;
+    } else {
+      const numbered = cleanedTasks.map(
+        (item, idx) => `${idx === 0 ? "First" : idx === 1 ? "Second" : "Third"}: ${item}.`
+      );
+      script = `${greeting}. Here is your Sutra brief with ${cleanedTasks.length} urgent ${
+        cleanedTasks.length === 1 ? "task" : "tasks"
+      } for ${timeframe}. ${numbered.join(" ")} Take them one calm step at a time.`;
+    }
   }
 
   try {
@@ -61,7 +90,7 @@ export async function POST(request: NextRequest) {
       headers: sarvamHeaders(apiKey, { "Content-Type": "application/json" }),
       body: JSON.stringify({
         text: script.slice(0, 2400),
-        language_code: languageCode,
+        language_code: ttsLanguageCode,
         model: "bulbul:v3",
         speaker: "shubh",
         speech_sample_rate: 22050,

@@ -1,14 +1,16 @@
 "use client";
 
 import { Pause, Play, Square } from "lucide-react";
-import { formatTimerPadded } from "@/lib/format";
+import { type CaptureLanguage, formatTimerPadded } from "@/lib/format";
 
 interface VoiceRecordingSheetProps {
   open: boolean;
   isPaused: boolean;
   elapsedSec: number;
   levels: number[];
-  languageLabel: string;
+  languageLabel?: string;
+  language?: CaptureLanguage;
+  onLanguageChange?: (lang: CaptureLanguage) => void;
   isProcessing?: boolean;
   error?: string | null;
   onCancel: () => void;
@@ -16,12 +18,20 @@ interface VoiceRecordingSheetProps {
   onTogglePause: () => void;
 }
 
+const RECORDER_LANG_OPTIONS: Array<{ key: CaptureLanguage; label: string; aria: string }> = [
+  { key: "en-IN", label: "EN", aria: "English dictation" },
+  { key: "hi-IN", label: "हि", aria: "Hindi dictation" },
+  { key: "auto", label: "Hinglish", aria: "Hinglish dictation" },
+];
+
 export function VoiceRecordingSheet({
   open,
   isPaused,
   elapsedSec,
   levels,
   languageLabel,
+  language,
+  onLanguageChange,
   isProcessing = false,
   error,
   onCancel,
@@ -61,9 +71,39 @@ export function VoiceRecordingSheet({
               {isProcessing ? "CLEANING..." : formatTimerPadded(elapsedSec)}
             </span>
           </div>
-          <span className="inline-flex items-center rounded-full bg-surface-subtle text-on-surface-subtle border border-outline px-md py-xs font-mono text-mono-xs uppercase">
-            {languageLabel}
-          </span>
+
+          {language && onLanguageChange ? (
+            <div
+              role="group"
+              aria-label="Recording language"
+              className="inline-flex items-center rounded-full bg-surface-subtle border border-outline p-0.5"
+            >
+              {RECORDER_LANG_OPTIONS.map((opt) => {
+                const active = language === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={opt.aria}
+                    disabled={isProcessing}
+                    onClick={() => onLanguageChange(opt.key)}
+                    className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase leading-none transition-colors duration-state-change disabled:opacity-60 ${
+                      active
+                        ? "bg-primary text-on-primary"
+                        : "text-on-surface-muted hover:text-on-surface"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="inline-flex items-center rounded-full bg-surface-subtle text-on-surface-subtle border border-outline px-md py-xs font-mono text-mono-xs uppercase">
+              {languageLabel || "Hinglish · Auto"}
+            </span>
+          )}
         </div>
 
         {/* Real-Time Audio Waveform */}

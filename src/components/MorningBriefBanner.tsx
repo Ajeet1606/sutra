@@ -2,16 +2,32 @@
 
 import { Loader2, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatDuration, getBriefPeriod } from "@/lib/format";
-import { loadSettings } from "@/lib/settings";
+import {
+  type CaptureLanguage,
+  formatDuration,
+  getBriefPeriod,
+} from "@/lib/format";
 import { NoteRecord } from "@/types/note";
 
 interface MorningBriefBannerProps {
   urgentTasks: NoteRecord[];
+  language: CaptureLanguage;
+  onLanguageChange: (lang: CaptureLanguage) => void;
   onError?: (msg: string) => void;
 }
 
-export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerProps) {
+const BRIEF_LANG_OPTIONS: Array<{ key: CaptureLanguage; label: string; aria: string }> = [
+  { key: "en-IN", label: "EN", aria: "English brief" },
+  { key: "hi-IN", label: "हि", aria: "Hindi brief" },
+  { key: "auto", label: "Hinglish", aria: "Hinglish brief" },
+];
+
+export function MorningBriefBanner({
+  urgentTasks,
+  language,
+  onLanguageChange,
+  onError,
+}: MorningBriefBannerProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [durationSec, setDurationSec] = useState(0);
@@ -27,6 +43,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
     const timer = setInterval(updateLabel, 60_000);
     return () => clearInterval(timer);
   }, []);
+
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -62,8 +79,9 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
   });
 
   const topThree = urgentTasks.slice(0, 3);
-  const currentPeriod = briefLabel;
-  const taskSignature = `${currentPeriod}|${topThree.map((t) => `${t.id}:${t.updatedAt}`).join("|")}`;
+  const buildSignature = (lang: CaptureLanguage) =>
+    `${briefLabel}|${lang}|${topThree.map((t) => `${t.id}:${t.updatedAt}`).join("|")}`;
+  const taskSignature = buildSignature(language);
 
   useEffect(() => {
     return () => {
@@ -72,25 +90,9 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
     };
   }, [audioUrl]);
 
-  const handleTogglePlay = async () => {
-    // Pause if playing
-    if (isPlaying && audioRef.current) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-      return;
-    }
-
-    // Resume cached brief if tasks haven't changed
-    if (audioUrl && cachedKey === taskSignature && audioRef.current) {
-      await audioRef.current.play().catch(() => {});
-      setIsPlaying(true);
-      return;
-    }
-
-    // Generate fresh spoken brief via Sarvam Bulbul TTS
+  const generateAndPlay = async (lang: CaptureLanguage) => {
     setIsLoading(true);
     try {
-      const settings = loadSettings();
       const localHour = new Date().getHours();
       const res = await fetch("/api/brief", {
         method: "POST",
@@ -101,7 +103,7 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
             cleanText: t.cleanText,
             urgency: t.urgency,
           })),
-          languageCode: settings.defaultLanguage,
+          languageCode: lang,
           localHour,
         }),
       });
@@ -126,8 +128,9 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       const nextUrl = URL.createObjectURL(blob);
       setAudioUrl(nextUrl);
-      setCachedKey(taskSignature);
+      setCachedKey(buildSignature(lang));
       setDurationSec(data.durationEstimateSec ?? 28);
+      if (progressBarRef.current) progressBarRef.current.style.transform = "scaleX(0)";
 
       requestAnimationFrame(() => {
         const el = audioRef.current;
@@ -145,6 +148,39 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
     }
   };
 
+  const handleTogglePlay = async () => {
+    // Pause if playing
+    if (isPlaying && audioRef.current) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      return;
+    }
+
+    // Resume cached brief if tasks & language haven't changed
+    if (audioUrl && cachedKey === taskSignature && audioRef.current) {
+      await audioRef.current.play().catch(() => {});
+      setIsPlaying(true);
+      return;
+    }
+
+    await generateAndPlay(language);
+  };
+
+  const handleSelectLanguage = (nextLang: CaptureLanguage) => {
+    if (nextLang === language) return;
+    const wasPlaying = isPlaying;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+    if (progressBarRef.current) progressBarRef.current.style.transform = "scaleX(0)";
+    onLanguageChange(nextLang);
+    // Seamlessly re-synthesize in the new language if audio was actively playing
+    if (wasPlaying) {
+      void generateAndPlay(nextLang);
+    }
+  };
+
   const count = topThree.length;
   const heading =
     count === 0
@@ -154,7 +190,35 @@ export function MorningBriefBanner({ urgentTasks, onError }: MorningBriefBannerP
   return (
     <article className="relative overflow-hidden rounded-card bg-primary text-on-primary px-lg py-md flex items-center justify-between gap-md">
       <div className="flex flex-col gap-xs min-w-0">
-        <span className="font-mono text-mono-xs uppercase opacity-75">{briefLabel}</span>
+        <div className="flex items-center gap-sm flex-wrap">
+          <span className="font-mono text-mono-xs uppercase opacity-75">{briefLabel}</span>
+          <div
+            role="group"
+            aria-label="Brief language"
+            className="inline-flex items-center rounded-full bg-on-primary/10 p-0.5"
+          >
+            {BRIEF_LANG_OPTIONS.map((opt) => {
+              const active = language === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={opt.aria}
+                  disabled={isLoading}
+                  onClick={() => handleSelectLanguage(opt.key)}
+                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] leading-none transition-colors duration-state-change disabled:opacity-60 ${
+                    active
+                      ? "bg-surface-card text-on-surface"
+                      : "text-on-primary/70 hover:text-on-primary"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <p className="font-title text-title-md text-on-primary truncate">{heading}</p>
       </div>
       <footer>

@@ -33,7 +33,8 @@ import {
   processAndSaveVoiceNote,
   runDemoHinglishVoicePipeline,
 } from "@/lib/pipeline";
-import { loadSettings } from "@/lib/settings";
+import { type CaptureLanguage, normalizeCaptureLanguage } from "@/lib/format";
+import { loadSettings, saveSettings } from "@/lib/settings";
 import { MemoryTier, NoteRecord } from "@/types/note";
 
 type FilterKey = "all" | "action" | "idea" | "reading" | "docs" | "history";
@@ -52,7 +53,7 @@ export default function HomeInboxPage() {
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
-  const [languageLabel, setLanguageLabel] = useState("Hinglish · Auto");
+  const [captureLanguage, setCaptureLanguage] = useState<CaptureLanguage>("auto");
 
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -61,13 +62,7 @@ export default function HomeInboxPage() {
   useEffect(() => {
     const settings = loadSettings();
     setKeepScreenAwake(settings.keepScreenAwake);
-    setLanguageLabel(
-      settings.defaultLanguage === "en-IN"
-        ? "English · IN"
-        : settings.defaultLanguage === "hi-IN"
-        ? "Hindi · IN"
-        : "Hinglish · Auto"
-    );
+    setCaptureLanguage(normalizeCaptureLanguage(settings.defaultLanguage));
 
     let active = true;
     (async () => {
@@ -185,6 +180,12 @@ export default function HomeInboxPage() {
     setSheetOpen(false);
   };
 
+  const handleLanguageChange = (nextLang: CaptureLanguage) => {
+    setCaptureLanguage(nextLang);
+    const current = loadSettings();
+    saveSettings({ ...current, defaultLanguage: nextLang });
+  };
+
   const handleStopAndSaveRecording = async () => {
     const result = await recorder.stopRecording();
     if (!result) {
@@ -196,7 +197,8 @@ export default function HomeInboxPage() {
       const saved = await processAndSaveVoiceNote(
         result.blob,
         result.durationSec,
-        result.mimeType
+        result.mimeType,
+        captureLanguage
       );
       setSheetOpen(false);
       router.push(`/notes/${saved.id}`);
@@ -283,7 +285,12 @@ export default function HomeInboxPage() {
         )}
 
         {/* Morning Brief Banner */}
-        <MorningBriefBanner urgentTasks={urgentTasks} onError={(msg) => setToast(msg)} />
+        <MorningBriefBanner
+          urgentTasks={urgentTasks}
+          language={captureLanguage}
+          onLanguageChange={handleLanguageChange}
+          onError={(msg) => setToast(msg)}
+        />
 
         {/* Overdue Ephemeral Task Prompt (Garbage Collector) */}
         {primaryOverdue && (
@@ -471,7 +478,8 @@ export default function HomeInboxPage() {
         isPaused={recorder.isPaused}
         elapsedSec={recorder.elapsedSec}
         levels={recorder.levels}
-        languageLabel={languageLabel}
+        language={captureLanguage}
+        onLanguageChange={handleLanguageChange}
         isProcessing={isProcessingVoice}
         error={recorder.error}
         onCancel={handleCancelRecording}

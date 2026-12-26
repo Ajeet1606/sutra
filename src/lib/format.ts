@@ -105,19 +105,57 @@ export function parseBulletLines(text: string): Array<{
     });
 }
 
+export type CaptureLanguage = "en-IN" | "hi-IN" | "auto";
+
+export function normalizeCaptureLanguage(lang?: string): CaptureLanguage {
+  if (lang === "en-IN" || lang === "hi-IN") return lang;
+  return "auto";
+}
+
 export function getBriefPeriod(hour: number): {
   label: string;
   greeting: string;
   timeframe: string;
+  hindiGreeting: string;
+  hindiTimeframe: string;
+  hinglishTimeframe: string;
 } {
   if (hour >= 5 && hour < 12) {
-    return { label: "MORNING BRIEF", greeting: "Good morning", timeframe: "today" };
+    return {
+      label: "MORNING BRIEF",
+      greeting: "Good morning",
+      timeframe: "today",
+      hindiGreeting: "सुप्रभात",
+      hindiTimeframe: "आज",
+      hinglishTimeframe: "aaj",
+    };
   }
   if (hour >= 12 && hour < 17) {
-    return { label: "AFTERNOON BRIEF", greeting: "Good afternoon", timeframe: "this afternoon" };
+    return {
+      label: "AFTERNOON BRIEF",
+      greeting: "Good afternoon",
+      timeframe: "this afternoon",
+      hindiGreeting: "नमस्कार",
+      hindiTimeframe: "आज दोपहर",
+      hinglishTimeframe: "aaj dopahar",
+    };
   }
   if (hour >= 17 && hour < 21) {
-    return { label: "EVENING BRIEF", greeting: "Good evening", timeframe: "this evening" };
+    return {
+      label: "EVENING BRIEF",
+      greeting: "Good evening",
+      timeframe: "this evening",
+      hindiGreeting: "शुभ संध्या",
+      hindiTimeframe: "आज शाम",
+      hinglishTimeframe: "aaj shaam",
+    };
   }
-  return { label: "TONIGHT'S BRIEF", greeting: "Good evening", timeframe: "tonight" };
+  return {
+    label: "TONIGHT'S BRIEF",
+    greeting: "Good evening",
+    timeframe: "tonight",
+    hindiGreeting: "शुभ संध्या",
+    hindiTimeframe: "आज रात",
+    hinglishTimeframe: "aaj raat",
+  };
 }
