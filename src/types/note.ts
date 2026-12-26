@@ -70,7 +70,8 @@ export interface AppSettings {
   customVocabulary: string[];
   autoFileHighConfidence: boolean;
   keepScreenAwake: boolean;
-  defaultLanguage: string; // "auto" | "en-IN" | "hi-IN"
+  defaultLanguage: string; // "auto" | "en-IN" | "hi-IN" (voice input / scan)
+  briefLanguage: string; // "en-IN" | "hi-IN" | "auto" (spoken brief output only)
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -78,4 +79,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoFileHighConfidence: true,
   keepScreenAwake: true,
   defaultLanguage: "auto",
+  briefLanguage: "en-IN",
 };

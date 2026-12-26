@@ -55,6 +55,7 @@ export default function HomeInboxPage() {
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
+  const [briefLanguage, setBriefLanguage] = useState<CaptureLanguage>("en-IN");
   const [captureLanguage, setCaptureLanguage] = useState<CaptureLanguage>("auto");
 
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -87,6 +88,7 @@ export default function HomeInboxPage() {
   useEffect(() => {
     const settings = loadSettings();
     setKeepScreenAwake(settings.keepScreenAwake);
+    setBriefLanguage(normalizeCaptureLanguage(settings.briefLanguage));
     setCaptureLanguage(normalizeCaptureLanguage(settings.defaultLanguage));
 
     let active = true;
@@ -236,6 +238,12 @@ export default function HomeInboxPage() {
     setMicPressed(false);
     recorder.cancelRecording();
     setSheetOpen(false);
+  };
+
+  const handleBriefLanguageChange = (nextLang: CaptureLanguage) => {
+    setBriefLanguage(nextLang);
+    const current = loadSettings();
+    saveSettings({ ...current, briefLanguage: nextLang });
   };
 
   const handleLanguageChange = (nextLang: CaptureLanguage) => {
@@ -504,8 +512,8 @@ export default function HomeInboxPage() {
         {/* Morning Brief Banner */}
         <MorningBriefBanner
           urgentTasks={urgentTasks}
-          language={captureLanguage}
-          onLanguageChange={handleLanguageChange}
+          language={briefLanguage}
+          onLanguageChange={handleBriefLanguageChange}
           onError={(msg) => setToast(msg)}
         />
 

@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Audio file is required." }, { status: 400 });
   }
 
-  const languageCode = (formData.get("languageCode") as string | null) || "hi-IN";
+  const languageCode = (formData.get("languageCode") as string | null) || "auto";
   const rawVocab = formData.get("customVocabulary") as string | null;
 
   let vocabWords: Array<{ word: string }> = [];
@@ -55,7 +55,8 @@ export async function POST(request: NextRequest) {
   const filename = audioFile instanceof File && audioFile.name ? audioFile.name : "recording.webm";
   outbound.append("file", audioFile, filename);
   outbound.append("model", "dictate-v1");
-  outbound.append("language_code", languageCode === "auto" ? "hi-IN" : languageCode);
+  // /v2/dictate natively auto-detects language when language_code is "auto"
+  outbound.append("language_code", languageCode);
   outbound.append("mode", languageCode === "auto" ? "codemix" : "transcribe");
   outbound.append(
     "style",

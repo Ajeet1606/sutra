@@ -24,6 +24,10 @@ export function loadSettings(): AppSettings {
         typeof parsed.defaultLanguage === "string"
           ? parsed.defaultLanguage
           : DEFAULT_SETTINGS.defaultLanguage,
+      briefLanguage:
+        typeof parsed.briefLanguage === "string"
+          ? parsed.briefLanguage
+          : DEFAULT_SETTINGS.briefLanguage,
     };
   } catch {
     return DEFAULT_SETTINGS;
