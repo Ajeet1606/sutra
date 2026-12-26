@@ -12,8 +12,6 @@ interface VoiceRecordingSheetProps {
   language?: CaptureLanguage;
   onLanguageChange?: (lang: CaptureLanguage) => void;
   isProcessing?: boolean;
-  isHoldMode?: boolean;
-  hintText?: string;
   error?: string | null;
   onCancel: () => void;
   onStopAndSave: () => void;
@@ -35,8 +33,6 @@ export function VoiceRecordingSheet({
   language,
   onLanguageChange,
   isProcessing = false,
-  isHoldMode = false,
-  hintText,
   error,
   onCancel,
   onStopAndSave,
@@ -140,10 +136,6 @@ export function VoiceRecordingSheet({
               ? "Running Sarvam Dictate cleanup and Prism auto-filing…"
               : error
               ? error
-              : hintText
-              ? hintText
-              : isHoldMode
-              ? "Release to stop and auto-file your note."
               : "Speak naturally. Self-corrections and fillers will be cleaned automatically."}
           </p>
         </div>

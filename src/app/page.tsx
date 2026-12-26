@@ -50,28 +50,29 @@ export default function HomeInboxPage() {
   const [isDemoRunning, setIsDemoRunning] = useState(false);
   const [isProcessingVoice, setIsProcessingVoice] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [holdMode, setHoldMode] = useState<"none" | "pointer" | "space">("none");
-  const [micPressed, setMicPressed] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [briefLanguage, setBriefLanguage] = useState<CaptureLanguage>("en-IN");
   const [captureLanguage, setCaptureLanguage] = useState<CaptureLanguage>("auto");
+  const [isMac, setIsMac] = useState(true);
 
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const holdStartedRef = useRef(false);
-  const pressStartAtRef = useRef(0);
-  const spaceHoldRef = useRef(false);
-  const spaceStartAtRef = useRef(0);
   const isStartingRecorderRef = useRef(false);
-  const releasePendingCancelRef = useRef(false);
-  const releasePendingSaveRef = useRef(false);
   const sheetOpenRef = useRef(false);
   const isProcessingVoiceRef = useRef(false);
   const cameraModalOpenRef = useRef(false);
 
   const recorder = useAudioRecorder(keepScreenAwake);
+
+  useEffect(() => {
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+        ?.platform ||
+      navigator.platform ||
+      navigator.userAgent;
+    setIsMac(/mac|iphone|ipad|ipod/i.test(platform));
+  }, []);
 
   useEffect(() => {
     sheetOpenRef.current = sheetOpen;
@@ -196,46 +197,16 @@ export default function HomeInboxPage() {
     }
   };
 
-  const handleOpenRecorder = async (mode: "none" | "pointer" | "space" = "none") => {
+  const handleOpenRecorder = async () => {
     if (isStartingRecorderRef.current || isProcessingVoiceRef.current) return;
     isStartingRecorderRef.current = true;
-    releasePendingCancelRef.current = false;
-    releasePendingSaveRef.current = false;
     recorder.clearError();
-    setHoldMode(mode);
     setSheetOpen(true);
-
-    const started = await recorder.startRecording();
+    await recorder.startRecording();
     isStartingRecorderRef.current = false;
-
-    if (!started) {
-      setHoldMode("none");
-      return;
-    }
-
-    if (releasePendingCancelRef.current) {
-      releasePendingCancelRef.current = false;
-      recorder.cancelRecording();
-      setHoldMode("none");
-      setSheetOpen(false);
-      return;
-    }
-
-    if (releasePendingSaveRef.current) {
-      releasePendingSaveRef.current = false;
-      await handleStopAndSaveRecording();
-    }
   };
 
   const handleCancelRecording = () => {
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    holdStartedRef.current = false;
-    spaceHoldRef.current = false;
-    setHoldMode("none");
-    setMicPressed(false);
     recorder.cancelRecording();
     setSheetOpen(false);
   };
@@ -253,10 +224,6 @@ export default function HomeInboxPage() {
   };
 
   const handleStopAndSaveRecording = async () => {
-    setHoldMode("none");
-    setMicPressed(false);
-    holdStartedRef.current = false;
-    spaceHoldRef.current = false;
     const result = await recorder.stopRecording();
     if (!result) {
       setSheetOpen(false);
@@ -280,71 +247,8 @@ export default function HomeInboxPage() {
     }
   };
 
-  const finishPointerHold = () => {
-    setMicPressed(false);
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    if (!holdStartedRef.current) {
-      // Quick tap (< 250ms): open standard tap-to-record sheet
-      void handleOpenRecorder("none");
-      return;
-    }
-    holdStartedRef.current = false;
-    const heldMs = Date.now() - pressStartAtRef.current;
-    if (isStartingRecorderRef.current) {
-      if (heldMs < 600) {
-        releasePendingCancelRef.current = true;
-      } else {
-        releasePendingSaveRef.current = true;
-      }
-      return;
-    }
-    if (heldMs < 400) {
-      // Accidental super-short hold — cancel cleanly
-      handleCancelRecording();
-      return;
-    }
-    void handleStopAndSaveRecording();
-  };
-
-  const handleMicPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || isProcessingVoice) return;
-    if (sheetOpen) {
-      void handleStopAndSaveRecording();
-      return;
-    }
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    setMicPressed(true);
-    pressStartAtRef.current = Date.now();
-    holdStartedRef.current = false;
-    holdTimerRef.current = setTimeout(() => {
-      holdTimerRef.current = null;
-      holdStartedRef.current = true;
-      void handleOpenRecorder("pointer");
-    }, 250);
-  };
-
-  const handleMicPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!micPressed && !holdStartedRef.current && !holdTimerRef.current) return;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    finishPointerHold();
-  };
-
-  const handleMicPointerCancel = () => {
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    setMicPressed(false);
-    if (holdStartedRef.current) {
-      holdStartedRef.current = false;
-      handleCancelRecording();
-    }
-  };
-
-  // Global desktop shortcuts: Hold Space to speak, ⌘K / Ctrl+K for Quick Type, Escape to dismiss
+  // Global desktop shortcuts (Mac & Windows/Linux):
+  // Space toggles voice recording, ⌘K / Ctrl+K toggles Quick Type, Escape dismisses
   useEffect(() => {
     const isEditableTarget = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
@@ -377,7 +281,7 @@ export default function HomeInboxPage() {
         return;
       }
 
-      // Spacebar hold-to-speak (outside text inputs)
+      // Space toggles recording when outside text inputs
       if (
         e.code === "Space" &&
         !e.repeat &&
@@ -391,49 +295,18 @@ export default function HomeInboxPage() {
       ) {
         e.preventDefault();
         if (sheetOpenRef.current) {
-          // If already open in tap mode, Space stops and files
           void handleStopAndSaveRecording();
-          return;
+        } else {
+          void handleOpenRecorder();
         }
-        spaceHoldRef.current = true;
-        spaceStartAtRef.current = Date.now();
-        void handleOpenRecorder("space");
       }
-    };
-
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || !spaceHoldRef.current) return;
-      e.preventDefault();
-      spaceHoldRef.current = false;
-      const heldMs = Date.now() - spaceStartAtRef.current;
-
-      // Quick tap (< 300ms): keep recording sheet open for hands-free talking
-      if (heldMs < 300) {
-        setHoldMode("none");
-        return;
-      }
-
-      if (isStartingRecorderRef.current) {
-        releasePendingSaveRef.current = true;
-        return;
-      }
-
-      void handleStopAndSaveRecording();
     };
 
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
     };
   });
-
-  useEffect(() => {
-    return () => {
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    };
-  }, []);
 
   const handleScanFileChosen = (file: File) => {
     setPendingScanFile(file);
@@ -581,7 +454,7 @@ export default function HomeInboxPage() {
                 {filter === "all" ? "INBOX IS CLEAR" : "NO NOTES IN THIS VIEW"}
               </span>
               <p className="font-body text-body-md text-on-surface-muted max-w-[300px] text-pretty">
-                Hold the mic button to speak in English, Hindi, or Hinglish—or test the real pipeline right away.
+                Tap the mic button to speak in English, Hindi, or Hinglish—or test the real pipeline right away.
               </p>
               <button
                 type="button"
@@ -674,22 +547,9 @@ export default function HomeInboxPage() {
 
           <button
             type="button"
-            onPointerDown={handleMicPointerDown}
-            onPointerUp={handleMicPointerUp}
-            onPointerCancel={handleMicPointerCancel}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !sheetOpen && !isProcessingVoice) {
-                e.preventDefault();
-                void handleOpenRecorder("none");
-              }
-            }}
-            onContextMenu={(e) => e.preventDefault()}
-            aria-label="Hold or tap to speak"
-            className={`inline-flex items-center justify-center w-14 h-14 rounded-full select-none touch-none transition-all duration-state-change active:scale-95 ${
-              micPressed
-                ? "bg-recording text-on-recording scale-105"
-                : "bg-primary text-on-primary hover:opacity-90"
-            }`}
+            onClick={() => void handleOpenRecorder()}
+            aria-label="Tap to record voice note"
+            className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary text-on-primary transition-transform duration-state-change hover:opacity-90 active:scale-95"
           >
             <Mic className="w-[26px] h-[26px]" strokeWidth={1.75} />
           </button>
@@ -697,7 +557,7 @@ export default function HomeInboxPage() {
           <button
             type="button"
             onClick={() => setComposerOpen((prev) => !prev)}
-            aria-label="Quick type note (⌘K)"
+            aria-label={isMac ? "Quick type note (⌘K)" : "Quick type note (Ctrl+K)"}
             aria-expanded={composerOpen}
             className={`inline-flex items-center justify-center w-11 h-11 rounded-full transition-colors duration-state-change ${
               composerOpen
@@ -710,9 +570,9 @@ export default function HomeInboxPage() {
         </div>
 
         <span className="hidden md:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-on-surface-muted/80 select-none">
-          <span>Hold Space to speak</span>
+          <span>Space to speak</span>
           <span>·</span>
-          <span>⌘K to type</span>
+          <span>{isMac ? "⌘K" : "Ctrl+K"} to type</span>
         </span>
       </div>
 
@@ -725,14 +585,6 @@ export default function HomeInboxPage() {
         language={captureLanguage}
         onLanguageChange={handleLanguageChange}
         isProcessing={isProcessingVoice}
-        isHoldMode={holdMode !== "none"}
-        hintText={
-          holdMode === "space"
-            ? "Release Space to stop and auto-file."
-            : holdMode === "pointer"
-            ? "Release to stop and auto-file."
-            : undefined
-        }
         error={recorder.error}
         onCancel={handleCancelRecording}
         onStopAndSave={handleStopAndSaveRecording}
