@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Copy,
   Pause,
+  Pencil,
   Play,
   Share,
   Trash2,
@@ -35,6 +36,10 @@ export default function NoteDetailPage() {
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [catMenuOpen, setCatMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editBody, setEditBody] = useState("");
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
@@ -199,6 +204,34 @@ export default function NoteDetailPage() {
       cleanText: lines.join("\n"),
       updatedAt: Date.now(),
     });
+  };
+
+  const handleStartEdit = () => {
+    setEditTitle(note.title);
+    setEditBody(note.cleanText);
+    setViewMode("clean");
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+  };
+
+  const handleSaveEdit = async () => {
+    const nextTitle = editTitle.trim();
+    const nextBody = editBody.trim();
+    if (!nextBody) return;
+    setIsSavingEdit(true);
+    try {
+      await db.notes.update(note.id, {
+        title: nextTitle || note.title,
+        cleanText: nextBody,
+        updatedAt: Date.now(),
+      });
+      setIsEditing(false);
+    } finally {
+      setIsSavingEdit(false);
+    }
   };
 
   const handleToggleAudio = async () => {
@@ -374,13 +407,76 @@ export default function NoteDetailPage() {
         {/* Clean Note Body */}
         {viewMode === "clean" ? (
           <article className="rounded-card bg-surface-card text-on-surface-card border border-outline p-lg flex flex-col gap-md">
-            <h2 className="font-headline text-headline-md text-on-surface text-balance">
-              {note.title}
-            </h2>
-            <MarkdownContent
-              text={note.cleanText}
-              onToggleChecklistLine={handleToggleChecklistLine}
-            />
+            {isEditing ? (
+              <div
+                className="flex flex-col gap-md"
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void handleSaveEdit();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    handleCancelEdit();
+                  }
+                }}
+              >
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  placeholder="Note title"
+                  aria-label="Note title"
+                  className="w-full rounded-md bg-surface border border-outline px-md py-sm font-headline text-headline-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none"
+                />
+                <textarea
+                  autoFocus
+                  rows={Math.max(4, editBody.split("\n").length + 1)}
+                  value={editBody}
+                  onChange={(e) => setEditBody(e.target.value)}
+                  placeholder="Write your note (Markdown bullets and checklists supported)…"
+                  aria-label="Note content"
+                  className="w-full resize-y rounded-md bg-surface border border-outline p-md font-body text-body-md text-on-surface leading-relaxed placeholder:text-on-surface-muted focus:border-primary focus:outline-none"
+                />
+                <div className="flex items-center justify-end gap-sm">
+                  <button
+                    type="button"
+                    disabled={isSavingEdit}
+                    onClick={handleCancelEdit}
+                    className="inline-flex items-center justify-center rounded-full px-lg py-xs font-label text-label-md text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-state-change"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSavingEdit || !editBody.trim()}
+                    onClick={() => void handleSaveEdit()}
+                    className="inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-lg py-xs font-label text-label-md hover:opacity-90 active:scale-[0.98] disabled:opacity-50 transition-all duration-state-change"
+                  >
+                    {isSavingEdit ? "Saving…" : "Save"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-sm">
+                  <h2 className="font-headline text-headline-md text-on-surface text-balance">
+                    {note.title}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={handleStartEdit}
+                    aria-label="Edit note"
+                    className="inline-flex items-center justify-center w-8 h-8 -mt-1 -mr-1 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle shrink-0 transition-colors duration-state-change"
+                  >
+                    <Pencil className="w-4 h-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+                <MarkdownContent
+                  text={note.cleanText}
+                  onToggleChecklistLine={handleToggleChecklistLine}
+                />
+              </>
+            )}
           </article>
         ) : (
           <article className="rounded-card bg-surface-subtle text-on-surface-subtle border border-outline p-lg flex flex-col gap-sm">
