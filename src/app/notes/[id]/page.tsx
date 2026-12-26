@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AiTraceDrawer } from "@/components/AiTraceDrawer";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { ReminderPill } from "@/components/ReminderPill";
 import { db } from "@/lib/db";
@@ -531,6 +532,9 @@ export default function NoteDetailPage() {
             />
           </article>
         )}
+
+        {/* Collapsed AI Trace Drawer */}
+        <AiTraceDrawer note={note} />
 
         {/* Audio Playback Bar */}
         {note.source === "voice" && (

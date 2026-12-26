@@ -33,6 +33,9 @@ export interface NoteRecord {
   reminderAt?: number; // epoch ms when user wants a reminder
   reminderTitle?: string; // concise calendar event title
   reminderTimeAssumed?: boolean; // true if only a date was spoken (defaulted to 9:00 AM)
+  reminderConfidence?: number; // Prism hasReminder probability
+  dictateCorrections?: Array<{ heard: string; wrote: string; source?: string }>;
+  dictateRefined?: boolean; // true when Sarvam 105B refined the raw dictation
 }
 
 export interface ReminderExtraction {

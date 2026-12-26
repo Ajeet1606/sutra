@@ -188,6 +188,9 @@ export async function processAndSaveVoiceNote(
     reminderAt: hasValidReminder ? reminderMs : undefined,
     reminderTitle: hasValidReminder ? reminder?.title : undefined,
     reminderTimeAssumed: hasValidReminder ? reminder?.timeAssumed : undefined,
+    reminderConfidence: classification.reminderConfidence,
+    dictateCorrections: dictated.corrections,
+    dictateRefined: dictated.refined,
   };
 
   await db.notes.put(note);
@@ -232,6 +235,7 @@ export async function processAndSaveTextNote(text: string): Promise<NoteRecord> 
     reminderAt: hasValidReminder ? reminderMs : undefined,
     reminderTitle: hasValidReminder ? reminder?.title : undefined,
     reminderTimeAssumed: hasValidReminder ? reminder?.timeAssumed : undefined,
+    reminderConfidence: classification.reminderConfidence,
   };
 
   await db.notes.put(note);
