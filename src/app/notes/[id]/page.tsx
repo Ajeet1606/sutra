@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MarkdownContent } from "@/components/MarkdownContent";
+import { ReminderPill } from "@/components/ReminderPill";
 import { db } from "@/lib/db";
 import {
   formatDuration,
@@ -312,23 +313,26 @@ export default function NoteDetailPage() {
           </span>
         </div>
 
-        {/* Memory Tier Selector */}
-        <div className="flex items-center gap-sm flex-wrap">
-          <span className="font-mono text-mono-xs uppercase text-on-surface-muted">MEMORY:</span>
-          {(["ephemeral", "episodic", "evergreen"] as MemoryTier[]).map((tier) => (
-            <button
-              key={tier}
-              type="button"
-              onClick={() => handleTierChange(tier)}
-              className={`rounded-full px-sm py-0.5 font-mono text-mono-xs uppercase border transition-colors duration-state-change ${
-                note.memoryTier === tier
-                  ? "bg-primary text-on-primary border-primary"
-                  : "bg-surface-card text-on-surface-muted border-outline hover:text-on-surface"
-              }`}
-            >
-              {tier}
-            </button>
-          ))}
+        {/* Memory Tier Selector & Calendar Reminder */}
+        <div className="flex items-center justify-between gap-sm flex-wrap">
+          <div className="flex items-center gap-sm flex-wrap">
+            <span className="font-mono text-mono-xs uppercase text-on-surface-muted">MEMORY:</span>
+            {(["ephemeral", "episodic", "evergreen"] as MemoryTier[]).map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                onClick={() => handleTierChange(tier)}
+                className={`rounded-full px-sm py-0.5 font-mono text-mono-xs uppercase border transition-colors duration-state-change ${
+                  note.memoryTier === tier
+                    ? "bg-primary text-on-primary border-primary"
+                    : "bg-surface-card text-on-surface-muted border-outline hover:text-on-surface"
+                }`}
+              >
+                {tier}
+              </button>
+            ))}
+          </div>
+          <ReminderPill note={note} allowAdd />
         </div>
 
         {/* View Mode Toggle (voice notes only — scan notes use collapsed extracted details drawer) */}

@@ -1,7 +1,14 @@
 import { db } from "@/lib/db";
 import { deriveTitleFromText } from "@/lib/format";
 import { loadSettings } from "@/lib/settings";
-import { ClassificationResult, DictateResult, DistillResult, NoteRecord, ScanResult } from "@/types/note";
+import {
+  ClassificationResult,
+  DictateResult,
+  DistillResult,
+  NoteRecord,
+  ReminderExtraction,
+  ScanResult,
+} from "@/types/note";
 
 export class ApiError extends Error {
   status: number;
@@ -36,11 +43,24 @@ export async function classifyText(
   return (await res.json()) as ClassificationResult;
 }
 
+export const MAX_DICTATE_DURATION_SEC = 30;
+export const MAX_DICTATE_FILE_BYTES = 10_000_000; // ~10 MB Sarvam Dictate limit
+
 export async function dictateAudio(
   audioBlob: Blob,
   filename: string,
-  languageCodeOverride?: string
+  languageCodeOverride?: string,
+  durationSec?: number
 ): Promise<DictateResult> {
+  if (typeof durationSec === "number" && durationSec > MAX_DICTATE_DURATION_SEC) {
+    throw new Error(
+      `Recording is ${Math.round(durationSec)}s. Sarvam Dictate accepts up to ${MAX_DICTATE_DURATION_SEC}s per note.`
+    );
+  }
+  if (audioBlob.size > MAX_DICTATE_FILE_BYTES) {
+    throw new Error("Audio file exceeds the 10 MB limit for Sarvam Dictate.");
+  }
+
   const settings = loadSettings();
   const form = new FormData();
   form.append("file", audioBlob, filename);
@@ -80,6 +100,38 @@ export async function distillScanMarkdown(rawMarkdown: string): Promise<DistillR
   return (await res.json()) as DistillResult;
 }
 
+function getLocalIsoWithOffset(): { nowLocalISO: string; timezoneOffset: string } {
+  const now = new Date();
+  const offsetMin = -now.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? "+" : "-";
+  const abs = Math.abs(offsetMin);
+  const hh = String(Math.floor(abs / 60)).padStart(2, "0");
+  const mm = String(abs % 60).padStart(2, "0");
+  const tz = `${sign}${hh}:${mm}`;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const local =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
+    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}${tz}`;
+  return { nowLocalISO: local, timezoneOffset: tz };
+}
+
+export async function extractReminder(text: string): Promise<ReminderExtraction | null> {
+  try {
+    const { nowLocalISO, timezoneOffset } = getLocalIsoWithOffset();
+    const res = await fetch("/api/reminder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, nowLocalISO, timezoneOffset }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as ReminderExtraction;
+    if (!data.hasReminder || !data.remindAtISO) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export async function processAndSaveVoiceNote(
   audioBlob: Blob,
   durationSec: number,
@@ -94,20 +146,31 @@ export async function processAndSaveVoiceNote(
     ? "ogg"
     : "webm";
 
-  const dictated = await dictateAudio(audioBlob, `sutra-voice.${ext}`, languageCodeOverride);
+  const dictated = await dictateAudio(
+    audioBlob,
+    `sutra-voice.${ext}`,
+    languageCodeOverride,
+    durationSec
+  );
   const cleanText = dictated.cleanText || dictated.rawTranscript;
   if (!cleanText) {
     throw new Error("No speech was detected in the recording.");
   }
 
   const classification = await classifyText(cleanText, "voice");
+  const reminder = classification.hasReminder
+    ? await extractReminder(dictated.rawTranscript || cleanText)
+    : null;
+  const reminderMs = reminder?.remindAtISO ? new Date(reminder.remindAtISO).getTime() : undefined;
+  const hasValidReminder = typeof reminderMs === "number" && Number.isFinite(reminderMs);
+
   const now = Date.now();
   const note: NoteRecord = {
     id: crypto.randomUUID(),
     createdAt: now,
     updatedAt: now,
     source: "voice",
-    title: deriveTitleFromText(cleanText, "Voice Note"),
+    title: dictated.title || deriveTitleFromText(cleanText, "Voice Note"),
     cleanText,
     rawTranscript: dictated.rawTranscript,
     category: classification.category,
@@ -122,6 +185,9 @@ export async function processAndSaveVoiceNote(
     audioBlob,
     audioDurationSec: Math.max(1, Math.round(durationSec)),
     audioMimeType: mimeType || audioBlob.type || "audio/webm",
+    reminderAt: hasValidReminder ? reminderMs : undefined,
+    reminderTitle: hasValidReminder ? reminder?.title : undefined,
+    reminderTimeAssumed: hasValidReminder ? reminder?.timeAssumed : undefined,
   };
 
   await db.notes.put(note);
@@ -142,6 +208,10 @@ export async function processAndSaveTextNote(text: string): Promise<NoteRecord> 
   if (!trimmed) throw new Error("Note text cannot be empty.");
 
   const classification = await classifyText(trimmed, "text");
+  const reminder = classification.hasReminder ? await extractReminder(trimmed) : null;
+  const reminderMs = reminder?.remindAtISO ? new Date(reminder.remindAtISO).getTime() : undefined;
+  const hasValidReminder = typeof reminderMs === "number" && Number.isFinite(reminderMs);
+
   const now = Date.now();
   const note: NoteRecord = {
     id: crypto.randomUUID(),
@@ -159,6 +229,9 @@ export async function processAndSaveTextNote(text: string): Promise<NoteRecord> 
     urgency: classification.urgency,
     needsReview: classification.needsReview,
     isDone: false,
+    reminderAt: hasValidReminder ? reminderMs : undefined,
+    reminderTitle: hasValidReminder ? reminder?.title : undefined,
+    reminderTimeAssumed: hasValidReminder ? reminder?.timeAssumed : undefined,
   };
 
   await db.notes.put(note);

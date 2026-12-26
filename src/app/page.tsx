@@ -59,11 +59,21 @@ export default function HomeInboxPage() {
 
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const isStartingRecorderRef = useRef(false);
+  const spaceHoldRef = useRef(false);
+  const spaceStartAtRef = useRef(0);
+  const releasePendingSaveRef = useRef(false);
   const sheetOpenRef = useRef(false);
   const isProcessingVoiceRef = useRef(false);
   const cameraModalOpenRef = useRef(false);
 
-  const recorder = useAudioRecorder(keepScreenAwake);
+  const recorderRefCallback = useRef<() => void>(() => {});
+  const recorder = useAudioRecorder(keepScreenAwake, {
+    maxDurationSec: 30,
+    onMaxDurationReached: () => {
+      setToast("Reached 30s Dictate limit — saving your recording.");
+      recorderRefCallback.current();
+    },
+  });
 
   useEffect(() => {
     const platform =
@@ -200,13 +210,21 @@ export default function HomeInboxPage() {
   const handleOpenRecorder = async () => {
     if (isStartingRecorderRef.current || isProcessingVoiceRef.current) return;
     isStartingRecorderRef.current = true;
+    releasePendingSaveRef.current = false;
     recorder.clearError();
     setSheetOpen(true);
-    await recorder.startRecording();
+    const started = await recorder.startRecording();
     isStartingRecorderRef.current = false;
+
+    if (started && releasePendingSaveRef.current) {
+      releasePendingSaveRef.current = false;
+      await handleStopAndSaveRecording();
+    }
   };
 
   const handleCancelRecording = () => {
+    spaceHoldRef.current = false;
+    releasePendingSaveRef.current = false;
     recorder.cancelRecording();
     setSheetOpen(false);
   };
@@ -246,9 +264,13 @@ export default function HomeInboxPage() {
       setIsProcessingVoice(false);
     }
   };
+  recorderRefCallback.current = () => {
+    void handleStopAndSaveRecording();
+  };
 
   // Global desktop shortcuts (Mac & Windows/Linux):
-  // Space toggles voice recording, ⌘K / Ctrl+K toggles Quick Type, Escape dismisses
+  // Hold Space to speak (release to stop & file), or quick-tap Space to toggle;
+  // ⌘K / Ctrl+K toggles Quick Type, Escape dismisses
   useEffect(() => {
     const isEditableTarget = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
@@ -281,7 +303,7 @@ export default function HomeInboxPage() {
         return;
       }
 
-      // Space toggles recording when outside text inputs
+      // Space hold-to-speak (or quick tap to toggle) outside text inputs
       if (
         e.code === "Space" &&
         !e.repeat &&
@@ -296,15 +318,36 @@ export default function HomeInboxPage() {
         e.preventDefault();
         if (sheetOpenRef.current) {
           void handleStopAndSaveRecording();
-        } else {
-          void handleOpenRecorder();
+          return;
         }
+        spaceHoldRef.current = true;
+        spaceStartAtRef.current = Date.now();
+        void handleOpenRecorder();
       }
     };
 
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !spaceHoldRef.current) return;
+      e.preventDefault();
+      spaceHoldRef.current = false;
+      const heldMs = Date.now() - spaceStartAtRef.current;
+
+      // Quick tap (< 300ms): keep recording sheet open hands-free
+      if (heldMs < 300) return;
+
+      if (isStartingRecorderRef.current) {
+        releasePendingSaveRef.current = true;
+        return;
+      }
+
+      void handleStopAndSaveRecording();
+    };
+
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
     };
   });
 
@@ -570,7 +613,7 @@ export default function HomeInboxPage() {
         </div>
 
         <span className="hidden md:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-on-surface-muted/80 select-none">
-          <span>Space to speak</span>
+          <span>Hold Space to speak</span>
           <span>·</span>
           <span>{isMac ? "⌘K" : "Ctrl+K"} to type</span>
         </span>

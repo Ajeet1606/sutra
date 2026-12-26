@@ -30,6 +30,16 @@ export interface NoteRecord {
   isDoc?: boolean; // true for scanned pages/handwritten notes shown under Docs chip
   scanKind?: "label" | "document" | "reading" | "checklist";
   itemLabel?: string; // crisp 1-line name for scanned products/medicines/labels
+  reminderAt?: number; // epoch ms when user wants a reminder
+  reminderTitle?: string; // concise calendar event title
+  reminderTimeAssumed?: boolean; // true if only a date was spoken (defaulted to 9:00 AM)
+}
+
+export interface ReminderExtraction {
+  hasReminder: boolean;
+  title: string;
+  remindAtISO: string | null;
+  timeAssumed: boolean;
 }
 
 export type ScanKind = "label" | "document" | "reading" | "checklist";
@@ -52,11 +62,15 @@ export interface ClassificationResult {
   actionableConfidence: number;
   urgency: number;
   needsReview: boolean;
+  hasReminder?: boolean;
+  reminderConfidence?: number;
 }
 
 export interface DictateResult {
   rawTranscript: string;
   cleanText: string;
+  title?: string;
+  refined?: boolean;
   corrections?: Array<{ heard: string; wrote: string; source?: string }>;
   degraded?: string | null;
 }

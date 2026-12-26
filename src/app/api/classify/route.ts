@@ -26,6 +26,9 @@ interface PrismResponse {
     urgency?: {
       score?: number;
     };
+    hasReminder?: {
+      noul?: number;
+    };
   };
 }
 
@@ -96,6 +99,11 @@ export async function POST(request: NextRequest) {
             instructions: "Rate how urgent this note is to act on soon.",
             criteria: ["none", "low", "moderate", "high", "critical"],
           },
+          hasReminder: {
+            type: "noul",
+            instructions:
+              "Does this note ask to be reminded or mention a specific future date, day, or clock time (e.g. tomorrow, 1st Jan, Wednesday, 9 PM, kal subah)?",
+          },
         },
       }),
     });
@@ -137,6 +145,10 @@ export async function POST(request: NextRequest) {
     const rawScore = typeof answers.urgency?.score === "number" ? answers.urgency.score : 1;
     const urgency = Math.min(5, Math.max(1, Math.round(rawScore) + 1));
 
+    const reminderConfidence =
+      typeof answers.hasReminder?.noul === "number" ? answers.hasReminder.noul : 0;
+    const hasReminder = reminderConfidence >= 0.55;
+
     const result: ClassificationResult = {
       category,
       categoryConfidence,
@@ -146,6 +158,8 @@ export async function POST(request: NextRequest) {
       actionableConfidence,
       urgency,
       needsReview,
+      hasReminder,
+      reminderConfidence,
     };
 
     return NextResponse.json(result);

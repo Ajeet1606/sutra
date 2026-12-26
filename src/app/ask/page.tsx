@@ -33,7 +33,13 @@ export default function AskYourNotesPage() {
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const recorder = useAudioRecorder(keepScreenAwake);
+  const autoFinishRef = useRef<() => void>(() => {});
+  const recorder = useAudioRecorder(keepScreenAwake, {
+    maxDurationSec: 30,
+    onMaxDurationReached: () => {
+      autoFinishRef.current();
+    },
+  });
 
   useEffect(() => {
     setKeepScreenAwake(loadSettings().keepScreenAwake);
@@ -185,7 +191,12 @@ export default function AskYourNotesPage() {
     setIsTranscribing(true);
     try {
       const ext = recorded.mimeType.includes("mp4") ? "m4a" : "webm";
-      const res = await dictateAudio(recorded.blob, `query.${ext}`);
+      const res = await dictateAudio(
+        recorded.blob,
+        `query.${ext}`,
+        undefined,
+        recorded.durationSec
+      );
       const spoken = res.cleanText || res.rawTranscript;
       setSheetOpen(false);
       if (spoken) {
@@ -196,6 +207,9 @@ export default function AskYourNotesPage() {
     } finally {
       setIsTranscribing(false);
     }
+  };
+  autoFinishRef.current = () => {
+    void handleFinishVoiceQuery();
   };
 
   return (

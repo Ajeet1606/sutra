@@ -7,6 +7,7 @@ interface VoiceRecordingSheetProps {
   open: boolean;
   isPaused: boolean;
   elapsedSec: number;
+  maxDurationSec?: number;
   levels: number[];
   languageLabel?: string;
   language?: CaptureLanguage;
@@ -28,6 +29,7 @@ export function VoiceRecordingSheet({
   open,
   isPaused,
   elapsedSec,
+  maxDurationSec = 30,
   levels,
   languageLabel,
   language,
@@ -39,6 +41,10 @@ export function VoiceRecordingSheet({
   onTogglePause,
 }: VoiceRecordingSheetProps) {
   if (!open) return null;
+
+  const remainingSec = Math.max(0, maxDurationSec - elapsedSec);
+  const isNearLimit = !isProcessing && remainingSec <= 5;
+  const pct = Math.min(100, (elapsedSec / maxDurationSec) * 100);
 
   return (
     <>
@@ -67,8 +73,14 @@ export function VoiceRecordingSheet({
                 !isPaused && !isProcessing ? "rec-dot" : "opacity-50"
               }`}
             />
-            <span className="font-mono text-mono-xs text-on-surface tabular-nums">
-              {isProcessing ? "CLEANING..." : formatTimerPadded(elapsedSec)}
+            <span
+              className={`font-mono text-mono-xs tabular-nums ${
+                isNearLimit ? "text-recording" : "text-on-surface"
+              }`}
+            >
+              {isProcessing
+                ? "CLEANING..."
+                : `${formatTimerPadded(elapsedSec)} / ${formatTimerPadded(maxDurationSec)}`}
             </span>
           </div>
 
@@ -106,6 +118,19 @@ export function VoiceRecordingSheet({
           )}
         </div>
 
+        {/* 30s Limit Hairline Progress Bar */}
+        <div
+          aria-hidden="true"
+          className="w-full h-1 rounded-full bg-surface-subtle overflow-hidden -mt-lg"
+        >
+          <div
+            style={{ transform: `scaleX(${isProcessing ? 1 : pct / 100})` }}
+            className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-linear ${
+              isNearLimit ? "bg-recording" : "bg-primary"
+            }`}
+          />
+        </div>
+
         {/* Real-Time Audio Waveform */}
         <div className="py-lg flex flex-col items-center gap-lg">
           <div aria-hidden="true" className="flex items-center justify-center gap-1 h-20">
@@ -131,11 +156,17 @@ export function VoiceRecordingSheet({
             })}
           </div>
 
-          <p className="font-body text-body-sm text-on-surface-muted text-center text-pretty max-w-[280px]">
+          <p
+            className={`font-body text-body-sm text-center text-pretty max-w-[280px] ${
+              isNearLimit ? "text-recording" : "text-on-surface-muted"
+            }`}
+          >
             {isProcessing
-              ? "Running Sarvam Dictate cleanup and Prism auto-filing…"
+              ? "Running Sarvam Dictate cleanup and 105B refinement…"
               : error
               ? error
+              : isNearLimit
+              ? `${remainingSec}s remaining — auto-stops at ${maxDurationSec}s (Dictate limit).`
               : "Speak naturally. Self-corrections and fillers will be cleaned automatically."}
           </p>
         </div>

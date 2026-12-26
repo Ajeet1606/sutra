@@ -30,7 +30,15 @@ export interface RecordedAudio {
 const BAR_COUNT = 14;
 const IDLE_BARS = [0.28, 0.42, 0.56, 0.34, 0.62, 0.78, 0.48, 0.66, 0.38, 0.58, 0.72, 0.42, 0.5, 0.3];
 
-export function useAudioRecorder(keepScreenAwake: boolean) {
+export function useAudioRecorder(
+  keepScreenAwake: boolean,
+  options?: { maxDurationSec?: number; onMaxDurationReached?: () => void }
+) {
+  const maxDurationSec = options?.maxDurationSec ?? 30;
+  const onMaxDurationReachedRef = useRef(options?.onMaxDurationReached);
+  useEffect(() => {
+    onMaxDurationReachedRef.current = options?.onMaxDurationReached;
+  }, [options?.onMaxDurationReached]);
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -169,6 +177,13 @@ export function useAudioRecorder(keepScreenAwake: boolean) {
         if (!pausedRef.current) {
           elapsedRef.current += 1;
           setElapsedSec(elapsedRef.current);
+          if (elapsedRef.current >= maxDurationSec) {
+            if (timerRef.current) {
+              clearInterval(timerRef.current);
+              timerRef.current = null;
+            }
+            onMaxDurationReachedRef.current?.();
+          }
         }
       }, 1000);
 

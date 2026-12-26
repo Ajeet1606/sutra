@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, Keyboard, Mic } from "lucide-react";
 import { MarkdownContent } from "@/components/MarkdownContent";
+import { ReminderPill } from "@/components/ReminderPill";
 import { formatRelativeTimestamp, getCategoryTagClasses } from "@/lib/format";
 import { MemoryTier, NoteRecord } from "@/types/note";
 
@@ -90,10 +91,13 @@ export function NoteCard({ note, onToggleDone, onConfirmTier }: NoteCardProps) {
       </Link>
 
       <footer className="flex items-center justify-between gap-sm pt-xs border-t border-outline flex-wrap">
-        <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-on-surface-muted">
-          <SourceIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          {sourceLabel}
-        </span>
+        <div className="flex items-center gap-sm flex-wrap">
+          <span className="inline-flex items-center gap-1.5 font-mono text-mono-xs uppercase text-on-surface-muted">
+            <SourceIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+            {sourceLabel}
+          </span>
+          <ReminderPill note={note} />
+        </div>
 
         <div className="flex items-center gap-sm">
           {note.needsReview && !reviewOpen && (
