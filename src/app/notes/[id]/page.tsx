@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AiTraceDrawer } from "@/components/AiTraceDrawer";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { ReminderPill } from "@/components/ReminderPill";
 import { db } from "@/lib/db";
@@ -41,6 +42,7 @@ export default function NoteDetailPage() {
   const [editTitle, setEditTitle] = useState("");
   const [editBody, setEditBody] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
@@ -175,9 +177,8 @@ export default function NoteDetailPage() {
     }
   };
 
-  const handleDelete = async () => {
-    const confirmed = window.confirm("Delete this note permanently from this device?");
-    if (!confirmed) return;
+  const handleDeleteConfirm = async () => {
+    setDeleteModalOpen(false);
     await db.notes.delete(note.id);
     router.push("/");
   };
@@ -298,7 +299,7 @@ export default function NoteDetailPage() {
           </button>
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={() => setDeleteModalOpen(true)}
             aria-label="Delete note"
             className="inline-flex items-center justify-center w-10 h-10 rounded-full text-recording hover:bg-surface-subtle transition-colors duration-state-change"
           >
@@ -638,6 +639,15 @@ export default function NoteDetailPage() {
           </section>
         )}
       </main>
+
+      <ConfirmModal
+        open={deleteModalOpen}
+        title="Delete note?"
+        description="This note, along with any attached audio or scan, will be permanently removed from this device."
+        confirmLabel="Delete"
+        onConfirm={() => void handleDeleteConfirm()}
+        onCancel={() => setDeleteModalOpen(false)}
+      />
     </div>
   );
 }

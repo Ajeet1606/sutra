@@ -4,6 +4,7 @@ import { ArrowLeft, AudioLines, Loader2, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import {
   clearAllLocalData,
   db,
@@ -21,6 +22,7 @@ export default function SettingsPage() {
   const [isDemoRunning, setIsDemoRunning] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [clearModalOpen, setClearModalOpen] = useState(false);
 
   useEffect(() => {
     setSettings(loadSettings());
@@ -89,11 +91,8 @@ export default function SettingsPage() {
     setStatusMessage(`Exported ${allNotes.length} notes as Markdown.`);
   };
 
-  const handleClear = async () => {
-    const confirmed = window.confirm(
-      "Clear all locally stored notes, voice memos, and scanned images? This cannot be undone."
-    );
-    if (!confirmed) return;
+  const handleClearConfirm = async () => {
+    setClearModalOpen(false);
     await clearAllLocalData();
     setStatusMessage("All local notes cleared.");
   };
@@ -298,7 +297,7 @@ export default function SettingsPage() {
 
             <button
               type="button"
-              onClick={handleClear}
+              onClick={() => setClearModalOpen(true)}
               className="w-full inline-flex items-center justify-center rounded-md bg-surface-card border border-outline text-recording px-lg py-md font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change"
             >
               Clear Local Data
@@ -306,6 +305,15 @@ export default function SettingsPage() {
           </div>
         </section>
       </main>
+
+      <ConfirmModal
+        open={clearModalOpen}
+        title="Clear all local data?"
+        description="All locally stored notes, voice memos, and scanned images will be permanently deleted. This cannot be undone."
+        confirmLabel="Clear Data"
+        onConfirm={() => void handleClearConfirm()}
+        onCancel={() => setClearModalOpen(false)}
+      />
     </div>
   );
 }
