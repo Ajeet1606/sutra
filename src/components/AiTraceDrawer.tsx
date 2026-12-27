@@ -119,21 +119,35 @@ export function AiTraceDrawer({ note }: AiTraceDrawerProps) {
       </button>
 
       {expanded && (
-        <div className="px-lg pb-lg pt-md border-t border-outline flex flex-col gap-md">
-          {rows.map((row, idx) => (
-            <div key={idx} className="flex flex-col gap-0.5">
-              <div className="flex items-center gap-sm flex-wrap">
-                <span className="font-label text-label-md text-on-surface">{row.model}</span>
-                <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-muted px-1.5 py-0.5 font-mono text-[10px]">
-                  {row.modelId}
-                </span>
-              </div>
-              <p className="font-mono text-mono-xs text-on-surface-muted leading-relaxed text-pretty">
-                {row.detail}
-              </p>
-            </div>
-          ))}
-        </div>
+        <ol className="px-lg pb-lg pt-md border-t border-outline flex flex-col">
+          {rows.map((row, idx) => {
+            const isLast = idx === rows.length - 1;
+            return (
+              <li key={idx} className="relative flex gap-md">
+                {/* Vertical Timeline Track */}
+                <div className="flex flex-col items-center shrink-0">
+                  <span className="mt-1 inline-flex items-center justify-center w-4 h-4 rounded-full bg-surface-subtle border border-outline font-mono text-[9px] text-on-surface-subtle tabular-nums">
+                    {idx + 1}
+                  </span>
+                  {!isLast && <span aria-hidden="true" className="w-px flex-1 bg-outline my-1" />}
+                </div>
+
+                {/* Step Content */}
+                <div className={`flex flex-col gap-0.5 min-w-0 ${isLast ? "" : "pb-md"}`}>
+                  <div className="flex items-center gap-sm flex-wrap">
+                    <span className="font-label text-label-md text-on-surface">{row.model}</span>
+                    <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-muted px-1.5 py-0.5 font-mono text-[10px]">
+                      {row.modelId}
+                    </span>
+                  </div>
+                  <p className="font-mono text-mono-xs text-on-surface-muted leading-relaxed text-pretty">
+                    {row.detail}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </section>
   );
