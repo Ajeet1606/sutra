@@ -38,6 +38,7 @@ export default function NoteDetailPage() {
   const [viewMode, setViewMode] = useState<"clean" | "raw">("clean");
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [catMenuOpen, setCatMenuOpen] = useState(false);
+  const [urgencyMenuOpen, setUrgencyMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
@@ -189,6 +190,11 @@ export default function NoteDetailPage() {
     setCatMenuOpen(false);
   };
 
+  const handleUrgencyChange = async (nextUrgency: number) => {
+    await db.notes.update(note.id, { urgency: nextUrgency, updatedAt: Date.now() });
+    setUrgencyMenuOpen(false);
+  };
+
   const handleTierChange = async (tier: MemoryTier) => {
     await db.notes.update(note.id, {
       memoryTier: tier,
@@ -314,7 +320,10 @@ export default function NoteDetailPage() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setCatMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  setUrgencyMenuOpen(false);
+                  setCatMenuOpen((prev) => !prev);
+                }}
                 className={`inline-flex items-center gap-1 rounded-full px-sm py-xs font-label text-label-md ${getCategoryTagClasses(
                   note.category
                 )}`}
@@ -337,9 +346,45 @@ export default function NoteDetailPage() {
                 </div>
               )}
             </div>
-            <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-subtle px-sm py-xs font-mono text-mono-xs uppercase tabular-nums">
-              URGENCY {note.urgency}/5
-            </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setCatMenuOpen(false);
+                  setUrgencyMenuOpen((prev) => !prev);
+                }}
+                aria-label="Edit urgency"
+                aria-expanded={urgencyMenuOpen}
+                className="inline-flex items-center gap-1 rounded-sm bg-surface-subtle text-on-surface-subtle px-sm py-xs font-mono text-mono-xs uppercase tabular-nums hover:bg-outline transition-colors duration-state-change"
+              >
+                <span>URGENCY {note.urgency}/5</span>
+                <ChevronDown className="w-3 h-3" strokeWidth={1.75} />
+              </button>
+              {urgencyMenuOpen && (
+                <div className="absolute left-0 top-full mt-1 z-30 rounded-md bg-surface-card border border-outline p-1 flex flex-col min-w-[152px]">
+                  {[
+                    { value: 1, label: "1/5 · None" },
+                    { value: 2, label: "2/5 · Low" },
+                    { value: 3, label: "3/5 · Moderate" },
+                    { value: 4, label: "4/5 · High" },
+                    { value: 5, label: "5/5 · Critical" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => void handleUrgencyChange(opt.value)}
+                      className={`text-left rounded-sm px-md py-xs font-mono text-mono-xs uppercase tabular-nums transition-colors ${
+                        note.urgency === opt.value
+                          ? "bg-primary text-on-primary"
+                          : "text-on-surface hover:bg-surface-subtle"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <span className="font-mono text-mono-xs uppercase text-on-surface-muted tabular-nums">
             {formatFullTimestamp(note.createdAt)}
