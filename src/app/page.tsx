@@ -60,6 +60,7 @@ export default function HomeInboxPage() {
 
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const isStartingRecorderRef = useRef(false);
+  const deepLinkHandledRef = useRef(false);
   const spaceHoldRef = useRef(false);
   const spaceStartAtRef = useRef(0);
   const releasePendingSaveRef = useRef(false);
@@ -116,6 +117,27 @@ export default function HomeInboxPage() {
       active = false;
     };
   }, []);
+
+  // Support PWA App Shortcuts & iOS Shortcuts deep links: /?capture=voice|scan|type
+  useEffect(() => {
+    if (deepLinkHandledRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const capture = params.get("capture")?.toLowerCase();
+    if (!capture) return;
+    deepLinkHandledRef.current = true;
+
+    // Strip query param immediately so page reloads don't re-trigger the action
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, "", cleanUrl);
+
+    if (capture === "voice") {
+      void handleOpenRecorder();
+    } else if (capture === "scan") {
+      setCameraModalOpen(true);
+    } else if (capture === "type") {
+      setComposerOpen(true);
+    }
+  });
 
   useEffect(() => {
     if (composerOpen) {

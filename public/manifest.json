@@ -34,5 +34,35 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Record Voice Note",
+      "short_name": "Record",
+      "description": "Start capturing a voice note immediately",
+      "url": "/?capture=voice",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Scan Page or Label",
+      "short_name": "Scan",
+      "description": "Capture handwritten notes, books, or labels",
+      "url": "/?capture=scan",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Quick Type Note",
+      "short_name": "Type",
+      "description": "Open the quick type composer",
+      "url": "/?capture=type",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Ask Your Notes",
+      "short_name": "Ask",
+      "description": "Search your long-term and episodic notes",
+      "url": "/ask",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }
