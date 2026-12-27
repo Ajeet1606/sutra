@@ -24,6 +24,7 @@ import {
   formatDuration,
   formatFullTimestamp,
   getCategoryTagClasses,
+  toggleMarkdownItemLine,
 } from "@/lib/format";
 import { MemoryTier, NoteCategory } from "@/types/note";
 
@@ -198,12 +199,9 @@ export default function NoteDetailPage() {
   };
 
   const handleToggleChecklistLine = async (lineIndex: number, nextChecked: boolean) => {
-    const lines = note.cleanText.split("\n");
-    const target = lines[lineIndex];
-    if (!target) return;
-    lines[lineIndex] = target.replace(/^([-*•]\s*)\[[ xX]\]/, `$1[${nextChecked ? "x" : " "}]`);
+    const nextText = toggleMarkdownItemLine(note.cleanText, lineIndex, nextChecked);
     await db.notes.update(note.id, {
-      cleanText: lines.join("\n"),
+      cleanText: nextText,
       updatedAt: Date.now(),
     });
   };
@@ -475,6 +473,9 @@ export default function NoteDetailPage() {
                 </div>
                 <MarkdownContent
                   text={note.cleanText}
+                  bulletsAsChecklist={
+                    note.isActionable || note.category === "Action Item" || note.memoryTier === "ephemeral"
+                  }
                   onToggleChecklistLine={handleToggleChecklistLine}
                 />
               </>

@@ -5,7 +5,12 @@ import Link from "next/link";
 import { FileText, Keyboard, Mic } from "lucide-react";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { ReminderPill } from "@/components/ReminderPill";
-import { formatRelativeTimestamp, getCategoryTagClasses } from "@/lib/format";
+import { db } from "@/lib/db";
+import {
+  formatRelativeTimestamp,
+  getCategoryTagClasses,
+  toggleMarkdownItemLine,
+} from "@/lib/format";
 import { MemoryTier, NoteRecord } from "@/types/note";
 
 interface NoteCardProps {
@@ -44,51 +49,79 @@ export function NoteCard({ note, onToggleDone, onConfirmTier }: NoteCardProps) {
   const SourceIcon =
     note.source === "voice" ? Mic : note.source === "scan" ? FileText : Keyboard;
 
+  const isActionCard =
+    note.isActionable || note.category === "Action Item" || note.memoryTier === "ephemeral";
+
+  const handleToggleItemLine = async (lineIndex: number, nextChecked: boolean) => {
+    const nextText = toggleMarkdownItemLine(note.cleanText, lineIndex, nextChecked);
+    await db.notes.update(note.id, {
+      cleanText: nextText,
+      updatedAt: Date.now(),
+    });
+  };
+
   return (
     <article className="rounded-card bg-surface-card text-on-surface-card border border-outline p-lg flex flex-col gap-md hover:bg-surface-subtle transition-colors duration-state-change">
-      <Link href={`/notes/${note.id}`} className="flex flex-col gap-md">
-        <header className="flex items-center justify-between gap-sm">
-          <div className="flex items-center gap-sm flex-wrap">
-            <span
-              className={`inline-flex items-center rounded-full px-sm py-xs font-label text-label-md ${getCategoryTagClasses(
-                note.category
-              )}`}
-            >
-              {note.category}
+      <div className="flex flex-col gap-md">
+        <Link href={`/notes/${note.id}`} className="flex flex-col gap-md">
+          <header className="flex items-center justify-between gap-sm">
+            <div className="flex items-center gap-sm flex-wrap">
+              <span
+                className={`inline-flex items-center rounded-full px-sm py-xs font-label text-label-md ${getCategoryTagClasses(
+                  note.category
+                )}`}
+              >
+                {note.category}
+              </span>
+              {showPriorityBadge && (
+                <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-subtle px-sm py-xs font-mono text-mono-xs uppercase">
+                  HIGH PRIORITY
+                </span>
+              )}
+              {note.memoryTier === "episodic" && !note.needsReview && (
+                <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-muted px-sm py-xs font-mono text-mono-xs uppercase">
+                  HISTORY
+                </span>
+              )}
+            </div>
+            <span className="font-mono text-mono-xs uppercase text-on-surface-muted tabular-nums shrink-0">
+              {formatRelativeTimestamp(note.createdAt)}
             </span>
-            {showPriorityBadge && (
-              <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-subtle px-sm py-xs font-mono text-mono-xs uppercase">
-                HIGH PRIORITY
-              </span>
-            )}
-            {note.memoryTier === "episodic" && !note.needsReview && (
-              <span className="inline-flex items-center rounded-sm bg-surface-subtle text-on-surface-muted px-sm py-xs font-mono text-mono-xs uppercase">
-                HISTORY
-              </span>
-            )}
-          </div>
-          <span className="font-mono text-mono-xs uppercase text-on-surface-muted tabular-nums shrink-0">
-            {formatRelativeTimestamp(note.createdAt)}
-          </span>
-        </header>
+          </header>
 
-        {isReadingScan && thumbSrc ? (
-          <div className="grid grid-cols-[72px_1fr] gap-md items-start">
-            <img
-              src={thumbSrc}
-              alt={note.title}
-              className="w-[72px] h-[88px] object-cover rounded-sm border border-outline"
-            />
-            <blockquote className="font-body text-body-md text-on-surface-card text-pretty leading-relaxed">
-              {note.cleanText}
-            </blockquote>
-          </div>
-        ) : (
+          {isReadingScan && thumbSrc && (
+            <div className="grid grid-cols-[72px_1fr] gap-md items-start">
+              <img
+                src={thumbSrc}
+                alt={note.title}
+                className="w-[72px] h-[88px] object-cover rounded-sm border border-outline"
+              />
+              <blockquote className="font-body text-body-md text-on-surface-card text-pretty leading-relaxed">
+                {note.cleanText}
+              </blockquote>
+            </div>
+          )}
+        </Link>
+
+        {!(isReadingScan && thumbSrc) && (
           <div className={note.isDone ? "opacity-60 line-through" : ""}>
-            <MarkdownContent text={note.cleanText} compact />
+            {isActionCard ? (
+              <MarkdownContent
+                text={note.cleanText}
+                compact
+                bulletsAsChecklist
+                onToggleChecklistLine={(lineIdx, checked) =>
+                  void handleToggleItemLine(lineIdx, checked)
+                }
+              />
+            ) : (
+              <Link href={`/notes/${note.id}`} className="block">
+                <MarkdownContent text={note.cleanText} compact />
+              </Link>
+            )}
           </div>
         )}
-      </Link>
+      </div>
 
       <footer className="flex items-center justify-between gap-sm pt-xs border-t border-outline flex-wrap">
         <div className="flex items-center gap-sm flex-wrap">

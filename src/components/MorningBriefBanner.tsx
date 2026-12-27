@@ -2,7 +2,11 @@
 
 import { Loader2, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { formatDuration, getBriefPeriod } from "@/lib/format";
+import {
+  extractUncheckedTaskItems,
+  formatDuration,
+  getBriefPeriod,
+} from "@/lib/format";
 import { getLanguageMeta, normalizeBriefLanguage } from "@/lib/languages";
 import { NoteRecord } from "@/types/note";
 
@@ -69,6 +73,10 @@ export function MorningBriefBanner({
 
   const normalizedLang = normalizeBriefLanguage(language);
   const topThree = urgentTasks.slice(0, 3);
+  const totalUncheckedItems = topThree.reduce(
+    (sum, t) => sum + extractUncheckedTaskItems(t.cleanText, t.title).length,
+    0
+  );
   const taskSignature = `${briefLabel}|${normalizedLang}|${topThree
     .map((t) => `${t.id}:${t.updatedAt}`)
     .join("|")}`;
@@ -152,7 +160,7 @@ export function MorningBriefBanner({
     }
   };
 
-  const count = topThree.length;
+  const count = totalUncheckedItems;
   const heading =
     count === 0
       ? "Inbox Clear Today"

@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { setAllMarkdownItemsChecked } from "@/lib/format";
 import { NoteRecord } from "@/types/note";
 
 class SutraDatabase extends Dexie {
@@ -60,6 +61,7 @@ export async function toggleNoteDone(note: NoteRecord, done: boolean): Promise<v
   const now = Date.now();
   const updates: Partial<NoteRecord> = {
     isDone: done,
+    cleanText: setAllMarkdownItemsChecked(note.cleanText, done),
     updatedAt: now,
   };
   if (note.memoryTier === "ephemeral") {

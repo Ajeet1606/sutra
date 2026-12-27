@@ -82,14 +82,15 @@ export function parseBulletLines(text: string): Array<{
   kind: "heading" | "checklist" | "bullet" | "text";
   content: string;
   checked?: boolean;
+  lineIndex: number;
 }> {
   const lines = text.split("\n");
   return lines
-    .map((raw) => raw.trim())
-    .filter((line) => line.length > 0)
-    .map((line) => {
+    .map((raw, lineIndex) => ({ line: raw.trim(), lineIndex }))
+    .filter((entry) => entry.line.length > 0)
+    .map(({ line, lineIndex }) => {
       if (line.startsWith("#")) {
-        return { kind: "heading" as const, content: line.replace(/^#{1,6}\s*/, "") };
+        return { kind: "heading" as const, content: line.replace(/^#{1,6}\s*/, ""), lineIndex };
       }
       const checkMatch = line.match(/^[-*•]\s*\[([ xX])\]\s*(.*)$/);
       if (checkMatch) {
@@ -97,13 +98,80 @@ export function parseBulletLines(text: string): Array<{
           kind: "checklist" as const,
           checked: checkMatch[1].toLowerCase() === "x",
           content: checkMatch[2],
+          lineIndex,
         };
       }
       if (/^[-*•]\s+/.test(line)) {
-        return { kind: "bullet" as const, content: line.replace(/^[-*•]\s+/, "") };
+        return { kind: "bullet" as const, content: line.replace(/^[-*•]\s+/, ""), lineIndex };
       }
-      return { kind: "text" as const, content: line };
+      return { kind: "text" as const, content: line, lineIndex };
     });
+}
+
+/**
+ * Toggles either an existing markdown checklist line (`- [ ]`/`- [x]`)
+ * or converts a plain bullet line (`- `, `* `, `• `) into a checked/unchecked item.
+ */
+export function toggleMarkdownItemLine(
+  text: string,
+  lineIndex: number,
+  nextChecked: boolean
+): string {
+  const lines = text.split("\n");
+  const target = lines[lineIndex];
+  if (target === undefined) return text;
+  const mark = nextChecked ? "x" : " ";
+
+  if (/^\s*[-*•]\s*\[[ xX]\]/.test(target)) {
+    lines[lineIndex] = target.replace(/^(\s*[-*•]\s*)\[[ xX]\]/, `$1[${mark}]`);
+  } else if (/^\s*[-*•]\s+/.test(target)) {
+    lines[lineIndex] = target.replace(/^(\s*[-*•]\s+)/, `- [${mark}] `);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Marks all checklist/bullet items in a note as checked or unchecked together.
+ */
+export function setAllMarkdownItemsChecked(text: string, checked: boolean): string {
+  const mark = checked ? "x" : " ";
+  return text
+    .split("\n")
+    .map((line) => {
+      if (/^\s*[-*•]\s*\[[ xX]\]/.test(line)) {
+        return line.replace(/^(\s*[-*•]\s*)\[[ xX]\]/, `$1[${mark}]`);
+      }
+      if (/^\s*[-*•]\s+/.test(line)) {
+        return line.replace(/^(\s*[-*•]\s+)/, `- [${mark}] `);
+      }
+      return line;
+    })
+    .join("\n");
+}
+
+/**
+ * Extracts individual unchecked task items from a note's markdown body so the
+ * audio brief reads the real tasks instead of just a generic heading like "Today's Plan".
+ */
+export function extractUncheckedTaskItems(cleanText: string, fallbackTitle?: string): string[] {
+  const blocks = parseBulletLines(cleanText);
+  const items: string[] = [];
+
+  for (const b of blocks) {
+    if (b.kind === "heading") continue;
+    if (b.kind === "checklist" && b.checked) continue;
+    const cleaned = b.content.replace(/\s+/g, " ").trim().slice(0, 120);
+    if (cleaned) items.push(cleaned);
+  }
+
+  if (items.length > 0) return items;
+
+  // Fallback only if there were no list items at all (and don't repeat all-checked lists)
+  const hadChecklists = blocks.some((b) => b.kind === "checklist");
+  if (hadChecklists) return [];
+
+  const fb = (fallbackTitle || "").replace(/^[-*•#\[\]xX\s]+/, "").trim().slice(0, 120);
+  return fb ? [fb] : [];
 }
 
 export type CaptureLanguage = string;

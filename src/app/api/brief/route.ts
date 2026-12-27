@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBriefPeriod } from "@/lib/format";
+import { extractUncheckedTaskItems, getBriefPeriod } from "@/lib/format";
 import { getLanguageMeta, normalizeBriefLanguage } from "@/lib/languages";
 import {
   SARVAM_BASE_URL,
@@ -23,6 +23,13 @@ interface ChatCompletionResponse {
   }>;
 }
 
+function joinListNaturally(items: string[], conjunction: string): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} ${conjunction} ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, ${conjunction} ${items[items.length - 1]}`;
+}
+
 function buildFallbackScript(params: {
   mode: string;
   cleanedTasks: string[];
@@ -39,33 +46,32 @@ function buildFallbackScript(params: {
     if (cleanedTasks.length === 0) {
       return `${hindiGreeting}। ${hindiTimeframe} के लिए कोई ज़रूरी काम नहीं है।`;
     }
-    const ordinals = ["पहला", "दूसरा", "तीसरा"];
-    const numbered = cleanedTasks.map((item, idx) => `${ordinals[idx] ?? "अगला"}: ${item}।`);
-    return `${hindiGreeting}। ${hindiTimeframe} के लिए आपके ${cleanedTasks.length} ज़रूरी काम हैं। ${numbered.join(
-      " "
-    )}`;
+    const list = joinListNaturally(cleanedTasks, "और");
+    if (cleanedTasks.length === 1) {
+      return `${hindiGreeting}। ${hindiTimeframe} के लिए आपका 1 ज़रूरी काम है: ${list}।`;
+    }
+    return `${hindiGreeting}। ${hindiTimeframe} के लिए आपके ${cleanedTasks.length} ज़रूरी काम हैं: ${list}।`;
   }
 
   if (mode === "auto") {
     if (cleanedTasks.length === 0) {
       return `${greeting}. ${hinglishTimeframe} ke liye koi urgent task nahi hai.`;
     }
-    const ordinals = ["Pehla", "Doosra", "Teesra"];
-    const numbered = cleanedTasks.map((item, idx) => `${ordinals[idx] ?? "Agla"}: ${item}.`);
-    return `${greeting}. ${hinglishTimeframe} ke liye aapke ${cleanedTasks.length} urgent ${
-      cleanedTasks.length === 1 ? "task hai" : "tasks hain"
-    }. ${numbered.join(" ")}`;
+    const list = joinListNaturally(cleanedTasks, "aur");
+    if (cleanedTasks.length === 1) {
+      return `${greeting}. ${hinglishTimeframe} ke liye aapka 1 urgent task hai: ${list}.`;
+    }
+    return `${greeting}. ${hinglishTimeframe} ke liye aapke ${cleanedTasks.length} urgent tasks hain: ${list}.`;
   }
 
   if (cleanedTasks.length === 0) {
     return `${greeting}. You have no urgent tasks for ${timeframe}.`;
   }
-  const numbered = cleanedTasks.map(
-    (item, idx) => `${idx === 0 ? "First" : idx === 1 ? "Second" : "Third"}: ${item}.`
-  );
-  return `${greeting}. You have ${cleanedTasks.length} urgent ${
-    cleanedTasks.length === 1 ? "task" : "tasks"
-  } for ${timeframe}. ${numbered.join(" ")}`;
+  const list = joinListNaturally(cleanedTasks, "and");
+  if (cleanedTasks.length === 1) {
+    return `${greeting}. You have 1 urgent task for ${timeframe}: ${list}.`;
+  }
+  return `${greeting}. You have ${cleanedTasks.length} urgent tasks for ${timeframe}: ${list}.`;
 }
 
 async function phraseBriefWithSarvam105B(params: {
@@ -152,13 +158,10 @@ export async function POST(request: NextRequest) {
   const { greeting, timeframe, hindiGreeting, hindiTimeframe, hinglishTimeframe } =
     getBriefPeriod(localHour);
 
-  const cleanedTasks = tasks.map((t) =>
-    (t.title || t.cleanText)
-      .replace(/^[-*•#\[\]xX\s]+/, "")
-      .replace(/\n+/g, ". ")
-      .trim()
-      .slice(0, 120)
-  );
+  // Extract actual unchecked bullet/checklist items from each task note so the brief reads real tasks
+  const cleanedTasks = tasks
+    .flatMap((t) => extractUncheckedTaskItems(t.cleanText || "", t.title))
+    .slice(0, 6);
 
   let script = buildFallbackScript({
     mode,
