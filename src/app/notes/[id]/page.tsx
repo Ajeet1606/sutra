@@ -51,7 +51,30 @@ export default function NoteDetailPage() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [imageBlobUrl, setImageBlobUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const metaMenusRef = useRef<HTMLDivElement | null>(null);
   const trackFillRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!catMenuOpen && !urgencyMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (metaMenusRef.current && !metaMenusRef.current.contains(e.target as Node)) {
+        setCatMenuOpen(false);
+        setUrgencyMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setCatMenuOpen(false);
+        setUrgencyMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [catMenuOpen, urgencyMenuOpen]);
   const trackThumbRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const isSeekingRef = useRef(false);
@@ -316,7 +339,7 @@ export default function NoteDetailPage() {
       <main className="flex-1 px-lg py-lg flex flex-col gap-lg pb-3xl">
         {/* Metadata Strip */}
         <div className="flex items-center justify-between gap-sm flex-wrap relative">
-          <div className="flex items-center gap-sm flex-wrap">
+          <div ref={metaMenusRef} className="flex items-center gap-sm flex-wrap">
             <div className="relative">
               <button
                 type="button"
