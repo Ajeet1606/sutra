@@ -37,35 +37,35 @@ function buildFallbackScript(params: {
 
   if (mode === "hi-IN") {
     if (cleanedTasks.length === 0) {
-      return `${hindiGreeting}। आपका सूत्र इनबॉक्स शांत और साफ़ है—${hindiTimeframe} के लिए कोई ज़रूरी काम नहीं है।`;
+      return `${hindiGreeting}। ${hindiTimeframe} के लिए कोई ज़रूरी काम नहीं है।`;
     }
     const ordinals = ["पहला", "दूसरा", "तीसरा"];
     const numbered = cleanedTasks.map((item, idx) => `${ordinals[idx] ?? "अगला"}: ${item}।`);
     return `${hindiGreeting}। ${hindiTimeframe} के लिए आपके ${cleanedTasks.length} ज़रूरी काम हैं। ${numbered.join(
       " "
-    )} एक-एक करके आराम से पूरा करें।`;
+    )}`;
   }
 
   if (mode === "auto") {
     if (cleanedTasks.length === 0) {
-      return `${greeting}! Aapka Sutra inbox bilkul clear hai—${hinglishTimeframe} ke liye koi urgent task pending nahi hai.`;
+      return `${greeting}. ${hinglishTimeframe} ke liye koi urgent task nahi hai.`;
     }
     const ordinals = ["Pehla", "Doosra", "Teesra"];
     const numbered = cleanedTasks.map((item, idx) => `${ordinals[idx] ?? "Agla"}: ${item}.`);
-    return `${greeting}! ${hinglishTimeframe} ke liye aapke ${cleanedTasks.length} urgent ${
+    return `${greeting}. ${hinglishTimeframe} ke liye aapke ${cleanedTasks.length} urgent ${
       cleanedTasks.length === 1 ? "task hai" : "tasks hain"
-    }. ${numbered.join(" ")} Ek-ek karke calmly complete kar lo.`;
+    }. ${numbered.join(" ")}`;
   }
 
   if (cleanedTasks.length === 0) {
-    return `${greeting}. Your Sutra inbox is calm and clear—you have no urgent tasks waiting ${timeframe}.`;
+    return `${greeting}. You have no urgent tasks for ${timeframe}.`;
   }
   const numbered = cleanedTasks.map(
     (item, idx) => `${idx === 0 ? "First" : idx === 1 ? "Second" : "Third"}: ${item}.`
   );
-  return `${greeting}. Here is your Sutra brief with ${cleanedTasks.length} urgent ${
+  return `${greeting}. You have ${cleanedTasks.length} urgent ${
     cleanedTasks.length === 1 ? "task" : "tasks"
-  } for ${timeframe}. ${numbered.join(" ")} Take them one calm step at a time.`;
+  } for ${timeframe}. ${numbered.join(" ")}`;
 }
 
 async function phraseBriefWithSarvam105B(params: {
@@ -89,12 +89,14 @@ async function phraseBriefWithSarvam105B(params: {
       : params.cleanedTasks.map((t, i) => `${i + 1}. ${t}`).join("\n");
 
   const systemPrompt = [
-    `You write a crisp 15-30 second spoken audio brief for Sutra, a calm personal notes app.`,
+    `You write a short, natural spoken task brief for a personal notes app called Sutra.`,
     `Write the script strictly in ${languageDirective}.`,
-    `Time of day greeting to match naturally: "${params.greeting}" for "${params.timeframe}".`,
+    `Time of day greeting to use naturally: "${params.greeting}" for "${params.timeframe}".`,
     "Rules:",
     "- Output ONLY the plain spoken script text (no quotes, no bullet points, no markdown, no labels).",
-    "- Keep it warm, calm, concise, and natural when read aloud by TTS.",
+    "- Keep it concise, normal, direct, and conversational when read aloud by TTS.",
+    "- If there are no tasks, simply say there are no urgent tasks—do NOT add filler or advice.",
+    "- Do NOT use words or advice like calm, peaceful, breathe, relax, mindful, one step at a time, or motivational closers.",
     "- Preserve brand/product/medicine names and numbers naturally.",
     "- Do NOT invent tasks or details that are not listed.",
   ].join("\n");
