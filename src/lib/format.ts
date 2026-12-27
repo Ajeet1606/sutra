@@ -1,3 +1,4 @@
+import { VALID_BULBUL_CODES } from "@/lib/languages";
 import { NoteRecord } from "@/types/note";
 
 export function deriveTitleFromText(text: string, fallback = "Captured Note"): string {
@@ -105,10 +106,10 @@ export function parseBulletLines(text: string): Array<{
     });
 }
 
-export type CaptureLanguage = "en-IN" | "hi-IN" | "auto";
+export type CaptureLanguage = string;
 
 export function normalizeCaptureLanguage(lang?: string): CaptureLanguage {
-  if (lang === "en-IN" || lang === "hi-IN") return lang;
+  if (lang && VALID_BULBUL_CODES.has(lang)) return lang;
   return "auto";
 }
 

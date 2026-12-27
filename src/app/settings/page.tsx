@@ -10,6 +10,7 @@ import {
   db,
   exportNotesAsMarkdown,
 } from "@/lib/db";
+import { BULBUL_LANGUAGES } from "@/lib/languages";
 import { runDemoHinglishVoicePipeline } from "@/lib/pipeline";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { AppSettings, DEFAULT_SETTINGS } from "@/types/note";
@@ -246,23 +247,60 @@ export default function SettingsPage() {
             </div>
 
             <div className="py-md flex items-center justify-between gap-md">
-              <label
-                htmlFor="default-language-select"
-                className="font-body text-body-md text-on-surface"
+              <div className="flex flex-col gap-0.5">
+                <label
+                  htmlFor="brief-language-select"
+                  className="font-body text-body-md text-on-surface"
+                >
+                  Brief language
+                </label>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Spoken audio brief (11 Bulbul languages + Hinglish)
+                </span>
+              </div>
+              <select
+                id="brief-language-select"
+                value={settings.briefLanguage}
+                onChange={(e) =>
+                  updateSettings({ ...settings, briefLanguage: e.target.value })
+                }
+                className="bg-transparent font-mono text-mono-xs uppercase text-on-surface-muted text-right focus:outline-none cursor-pointer shrink-0"
               >
-                Default language
-              </label>
+                <option value="auto">Hinglish (Code-mix)</option>
+                {BULBUL_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.name} ({lang.nativeLabel})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="py-md flex items-center justify-between gap-md">
+              <div className="flex flex-col gap-0.5">
+                <label
+                  htmlFor="default-language-select"
+                  className="font-body text-body-md text-on-surface"
+                >
+                  Voice &amp; scan language
+                </label>
+                <span className="font-body text-body-sm text-on-surface-muted">
+                  Auto-detects English &amp; 22 Indian languages
+                </span>
+              </div>
               <select
                 id="default-language-select"
                 value={settings.defaultLanguage}
                 onChange={(e) =>
                   updateSettings({ ...settings, defaultLanguage: e.target.value })
                 }
-                className="bg-transparent font-mono text-mono-xs uppercase text-on-surface-muted text-right focus:outline-none cursor-pointer"
+                className="bg-transparent font-mono text-mono-xs uppercase text-on-surface-muted text-right focus:outline-none cursor-pointer shrink-0"
               >
-                <option value="auto">Auto (EN / HI / Hinglish)</option>
-                <option value="en-IN">English (en-IN)</option>
-                <option value="hi-IN">Hindi (hi-IN)</option>
+                <option value="auto">Auto (EN + 22 Indic)</option>
+                {BULBUL_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.name} ({lang.nativeLabel})
+                  </option>
+                ))}
               </select>
             </div>
           </div>

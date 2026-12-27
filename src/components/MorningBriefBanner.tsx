@@ -2,30 +2,19 @@
 
 import { Loader2, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  type CaptureLanguage,
-  formatDuration,
-  getBriefPeriod,
-} from "@/lib/format";
+import { formatDuration, getBriefPeriod } from "@/lib/format";
+import { getLanguageMeta, normalizeBriefLanguage } from "@/lib/languages";
 import { NoteRecord } from "@/types/note";
 
 interface MorningBriefBannerProps {
   urgentTasks: NoteRecord[];
-  language: CaptureLanguage;
-  onLanguageChange: (lang: CaptureLanguage) => void;
+  language: string;
   onError?: (msg: string) => void;
 }
-
-const BRIEF_LANG_OPTIONS: Array<{ key: CaptureLanguage; label: string; aria: string }> = [
-  { key: "en-IN", label: "EN", aria: "English brief" },
-  { key: "hi-IN", label: "हि", aria: "Hindi brief" },
-  { key: "auto", label: "Hinglish", aria: "Hinglish brief" },
-];
 
 export function MorningBriefBanner({
   urgentTasks,
   language,
-  onLanguageChange,
   onError,
 }: MorningBriefBannerProps) {
   const [isLoading, setIsLoading] = useState(false);
@@ -78,10 +67,11 @@ export function MorningBriefBanner({
     return () => stopRaf();
   });
 
+  const normalizedLang = normalizeBriefLanguage(language);
   const topThree = urgentTasks.slice(0, 3);
-  const buildSignature = (lang: CaptureLanguage) =>
-    `${briefLabel}|${lang}|${topThree.map((t) => `${t.id}:${t.updatedAt}`).join("|")}`;
-  const taskSignature = buildSignature(language);
+  const taskSignature = `${briefLabel}|${normalizedLang}|${topThree
+    .map((t) => `${t.id}:${t.updatedAt}`)
+    .join("|")}`;
 
   useEffect(() => {
     return () => {
@@ -90,7 +80,21 @@ export function MorningBriefBanner({
     };
   }, [audioUrl]);
 
-  const generateAndPlay = async (lang: CaptureLanguage) => {
+  const handleTogglePlay = async () => {
+    // Pause if playing
+    if (isPlaying && audioRef.current) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      return;
+    }
+
+    // Resume cached brief if tasks & language haven't changed
+    if (audioUrl && cachedKey === taskSignature && audioRef.current) {
+      await audioRef.current.play().catch(() => {});
+      setIsPlaying(true);
+      return;
+    }
+
     setIsLoading(true);
     try {
       const localHour = new Date().getHours();
@@ -103,7 +107,7 @@ export function MorningBriefBanner({
             cleanText: t.cleanText,
             urgency: t.urgency,
           })),
-          languageCode: lang,
+          languageCode: normalizedLang,
           localHour,
         }),
       });
@@ -128,7 +132,7 @@ export function MorningBriefBanner({
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       const nextUrl = URL.createObjectURL(blob);
       setAudioUrl(nextUrl);
-      setCachedKey(buildSignature(lang));
+      setCachedKey(taskSignature);
       setDurationSec(data.durationEstimateSec ?? 28);
       if (progressBarRef.current) progressBarRef.current.style.transform = "scaleX(0)";
 
@@ -148,76 +152,29 @@ export function MorningBriefBanner({
     }
   };
 
-  const handleTogglePlay = async () => {
-    // Pause if playing
-    if (isPlaying && audioRef.current) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-      return;
-    }
-
-    // Resume cached brief if tasks & language haven't changed
-    if (audioUrl && cachedKey === taskSignature && audioRef.current) {
-      await audioRef.current.play().catch(() => {});
-      setIsPlaying(true);
-      return;
-    }
-
-    await generateAndPlay(language);
-  };
-
-  const handleSelectLanguage = (nextLang: CaptureLanguage) => {
-    if (nextLang === language) return;
-    const wasPlaying = isPlaying;
-    if (audioRef.current) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-    }
-    if (progressBarRef.current) progressBarRef.current.style.transform = "scaleX(0)";
-    onLanguageChange(nextLang);
-    // Seamlessly re-synthesize in the new language if audio was actively playing
-    if (wasPlaying) {
-      void generateAndPlay(nextLang);
-    }
-  };
-
   const count = topThree.length;
   const heading =
     count === 0
       ? "Inbox Clear Today"
       : `${count} Urgent ${count === 1 ? "Task" : "Tasks"} Today`;
 
+  const subtleLangTag =
+    normalizedLang === "auto"
+      ? "HINGLISH"
+      : normalizedLang !== "en-IN"
+      ? getLanguageMeta(normalizedLang)?.shortCode
+      : undefined;
+
   return (
     <article className="relative overflow-hidden rounded-card bg-primary text-on-primary px-lg py-md flex items-center justify-between gap-md">
       <div className="flex flex-col gap-xs min-w-0">
-        <div className="flex items-center gap-sm flex-wrap">
+        <div className="flex items-center gap-sm">
           <span className="font-mono text-mono-xs uppercase opacity-75">{briefLabel}</span>
-          <div
-            role="group"
-            aria-label="Brief language"
-            className="inline-flex items-center rounded-full bg-on-primary/10 p-0.5"
-          >
-            {BRIEF_LANG_OPTIONS.map((opt) => {
-              const active = language === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  aria-pressed={active}
-                  aria-label={opt.aria}
-                  disabled={isLoading}
-                  onClick={() => handleSelectLanguage(opt.key)}
-                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] leading-none transition-colors duration-state-change disabled:opacity-60 ${
-                    active
-                      ? "bg-surface-card text-on-surface"
-                      : "text-on-primary/70 hover:text-on-primary"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          {subtleLangTag && (
+            <span className="font-mono text-[10px] uppercase opacity-55">
+              · {subtleLangTag}
+            </span>
+          )}
         </div>
         <p className="font-title text-title-md text-on-primary truncate">{heading}</p>
       </div>

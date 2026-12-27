@@ -2,6 +2,7 @@
 
 import { Pause, Play, Square } from "lucide-react";
 import { type CaptureLanguage, formatTimerPadded } from "@/lib/format";
+import { getCaptureLanguageBadge } from "@/lib/languages";
 
 interface VoiceRecordingSheetProps {
   open: boolean;
@@ -84,7 +85,7 @@ export function VoiceRecordingSheet({
             </span>
           </div>
 
-          {language && onLanguageChange ? (
+          {language && onLanguageChange && ["auto", "en-IN", "hi-IN"].includes(language) ? (
             <div
               role="group"
               aria-label="Recording language"
@@ -113,7 +114,7 @@ export function VoiceRecordingSheet({
             </div>
           ) : (
             <span className="inline-flex items-center rounded-full bg-surface-subtle text-on-surface-subtle border border-outline px-md py-xs font-mono text-mono-xs uppercase">
-              {languageLabel || "Hinglish · Auto"}
+              {language ? getCaptureLanguageBadge(language) : languageLabel || "Auto · 22 Indic"}
             </span>
           )}
         </div>

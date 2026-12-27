@@ -34,6 +34,7 @@ import {
   runDemoHinglishVoicePipeline,
 } from "@/lib/pipeline";
 import { type CaptureLanguage, normalizeCaptureLanguage } from "@/lib/format";
+import { normalizeBriefLanguage } from "@/lib/languages";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { MemoryTier, NoteRecord } from "@/types/note";
 
@@ -53,7 +54,7 @@ export default function HomeInboxPage() {
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
-  const [briefLanguage, setBriefLanguage] = useState<CaptureLanguage>("en-IN");
+  const [briefLanguage, setBriefLanguage] = useState<string>("en-IN");
   const [captureLanguage, setCaptureLanguage] = useState<CaptureLanguage>("auto");
   const [isMac, setIsMac] = useState(true);
 
@@ -99,7 +100,7 @@ export default function HomeInboxPage() {
   useEffect(() => {
     const settings = loadSettings();
     setKeepScreenAwake(settings.keepScreenAwake);
-    setBriefLanguage(normalizeCaptureLanguage(settings.briefLanguage));
+    setBriefLanguage(normalizeBriefLanguage(settings.briefLanguage));
     setCaptureLanguage(normalizeCaptureLanguage(settings.defaultLanguage));
 
     let active = true;
@@ -227,12 +228,6 @@ export default function HomeInboxPage() {
     releasePendingSaveRef.current = false;
     recorder.cancelRecording();
     setSheetOpen(false);
-  };
-
-  const handleBriefLanguageChange = (nextLang: CaptureLanguage) => {
-    setBriefLanguage(nextLang);
-    const current = loadSettings();
-    saveSettings({ ...current, briefLanguage: nextLang });
   };
 
   const handleLanguageChange = (nextLang: CaptureLanguage) => {
@@ -429,7 +424,6 @@ export default function HomeInboxPage() {
         <MorningBriefBanner
           urgentTasks={urgentTasks}
           language={briefLanguage}
-          onLanguageChange={handleBriefLanguageChange}
           onError={(msg) => setToast(msg)}
         />
 
