@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   Camera,
+  Info,
   Keyboard,
   Loader2,
   Mic,
@@ -16,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiKeyBanner } from "@/components/ApiKeyBanner";
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
+import { HowItWorksSheet } from "@/components/HowItWorksSheet";
 import { MorningBriefBanner } from "@/components/MorningBriefBanner";
 import { NoteCard } from "@/components/NoteCard";
 import { VoiceRecordingSheet } from "@/components/VoiceRecordingSheet";
@@ -52,6 +54,7 @@ export default function HomeInboxPage() {
   const [isProcessingVoice, setIsProcessingVoice] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
   const [briefLanguage, setBriefLanguage] = useState<string>("en-IN");
@@ -404,6 +407,14 @@ export default function HomeInboxPage() {
           Sutra
         </Link>
         <div className="flex items-center gap-xs">
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            aria-label="How Sutra works"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-state-change"
+          >
+            <Info className="w-5 h-5" strokeWidth={1.75} />
+          </button>
           <Link
             href="/ask"
             aria-label="Ask Notes"
@@ -508,13 +519,53 @@ export default function HomeInboxPage() {
               <Loader2 className="w-5 h-5 animate-spin text-on-surface-muted" />
             </div>
           ) : filteredNotes.length === 0 ? (
-            <div className="rounded-card bg-surface-card border border-outline p-2xl flex flex-col items-center text-center gap-md">
+            <div className="rounded-card bg-surface-card border border-outline p-xl flex flex-col items-center text-center gap-md">
               <span className="font-mono text-mono-xs uppercase text-on-surface-muted">
-                {filter === "all" ? "INBOX IS CLEAR" : "NO NOTES IN THIS VIEW"}
+                {filter === "all" && allNotes.length === 0
+                  ? "ZERO-FRICTION AI NOTES"
+                  : filter === "all"
+                  ? "INBOX IS CLEAR"
+                  : "NO NOTES IN THIS VIEW"}
               </span>
-              <p className="font-body text-body-md text-on-surface-muted max-w-[300px] text-pretty">
-                Tap the mic button to speak in English, Hindi, or Hinglish—or test the real pipeline right away.
-              </p>
+
+              {filter === "all" && allNotes.length === 0 ? (
+                <>
+                  <h2 className="font-headline text-headline-md text-on-surface text-balance max-w-[340px]">
+                    Capture thoughts without folders or logins.
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-muted max-w-[360px] text-pretty">
+                    Speak in English, Hindi, or Hinglish, scan notes or labels, or type raw text—Sutra cleans, auto-files, and keeps everything locally on your device.
+                  </p>
+                  <div className="w-full grid grid-cols-3 gap-sm pt-xs">
+                    <div className="rounded-md bg-surface border border-outline px-sm py-md flex flex-col items-center gap-1">
+                      <Mic className="w-4 h-4 text-on-surface" strokeWidth={1.75} />
+                      <span className="font-label text-label-md text-on-surface">Speak</span>
+                      <span className="font-mono text-[9px] uppercase text-on-surface-muted">
+                        Cleaned
+                      </span>
+                    </div>
+                    <div className="rounded-md bg-surface border border-outline px-sm py-md flex flex-col items-center gap-1">
+                      <Camera className="w-4 h-4 text-on-surface" strokeWidth={1.75} />
+                      <span className="font-label text-label-md text-on-surface">Scan</span>
+                      <span className="font-mono text-[9px] uppercase text-on-surface-muted">
+                        Distilled
+                      </span>
+                    </div>
+                    <div className="rounded-md bg-surface border border-outline px-sm py-md flex flex-col items-center gap-1">
+                      <Keyboard className="w-4 h-4 text-on-surface" strokeWidth={1.75} />
+                      <span className="font-label text-label-md text-on-surface">Type</span>
+                      <span className="font-mono text-[9px] uppercase text-on-surface-muted">
+                        Auto-filed
+                      </span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="font-body text-body-md text-on-surface-muted max-w-[300px] text-pretty">
+                  Tap the mic button to speak in English, Hindi, or Hinglish—or test the real pipeline right away.
+                </p>
+              )}
+
               <button
                 type="button"
                 disabled={isDemoRunning}
@@ -528,6 +579,16 @@ export default function HomeInboxPage() {
                 )}
                 Try Sample Hinglish Voice Note
               </button>
+
+              {filter === "all" && allNotes.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAboutOpen(true)}
+                  className="font-mono text-[10px] uppercase text-on-surface-muted underline underline-offset-4 hover:text-on-surface transition-colors duration-state-change"
+                >
+                  How Sutra works
+                </button>
+              )}
             </div>
           ) : (
             filteredNotes.map((note) => (
@@ -656,6 +717,9 @@ export default function HomeInboxPage() {
         onClose={() => setCameraModalOpen(false)}
         onFileSelected={handleScanFileChosen}
       />
+
+      {/* How Sutra Works Info Sheet */}
+      <HowItWorksSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 }
