@@ -1,0 +1,54 @@
+# Sutra — Complete Reference for AI & Search Agents
+
+## Overview
+Sutra (https://trysutra.vercel.app) is a mobile-first, local-first Progressive Web App (PWA) for ultra-fast, zero-friction note-taking powered by **Sarvam AI**. Instead of folders, manual tags, or user accounts, Sutra lets users speak naturally, snap a photo, or type raw text—then silently cleans, distills, extracts reminders, and files every note into a 3-tier memory lifecycle stored privately in IndexedDB.
+
+## Core Capabilities
+
+### 1. Voice Capture (`Sarvam Dictate` → `Sarvam 105B`)
+- Auto-detects English, Hindi, Hinglish, and 22 Indian languages (`language_code: "auto"`, `mode: "codemix"`).
+- Supports a personal custom dictionary (up to 1,000 terms) stored in `localStorage`.
+- Refines raw dictation with `sarvam-105b` to strip filler words and self-corrections into a concise title and clean Markdown bullets while keeping the verbatim transcript available for side-by-side comparison.
+- Enforces client-side 30-second / 10 MB guardrails matching Sarvam Dictate limits.
+
+### 2. Smart Camera & Document Scan (`Sarvam Document AI` + `Sarvam 105B`)
+- Supports both live webcam/rear-camera capture (`getUserMedia`) and existing image upload.
+- Book pages, checklists, and handwritten notes retain faithful structured Markdown.
+- Dense product labels, medicine strips, and receipts are distilled into a crisp 1-line action item with 1-tap intent chips (`Buy / Refill`, `Take Today`, `Log History`) and full OCR tucked inside a collapsed details drawer (still searchable in Ask Your Notes for logged items).
+
+### 3. 3-Tier Memory Lifecycle (Local-First via Dexie.js / IndexedDB)
+- **Ephemeral:** One-off chores, errands, and reminders. Checking off sets a 24-hour grace period before permanent purge on startup. Strictly excluded from Ask Your Notes context.
+- **Episodic:** Time-anchored events, trips, and logged history. Leaves the active Inbox after 48 hours while remaining permanently searchable in History and Ask Your Notes.
+- **Evergreen:** Ideas, book quotes, and technical notes. Permanently active in the Inbox and weighted highest in Ask Your Notes.
+
+### 4. Auto-Filing & Reminders (`Sarvam Prism` + `Sarvam 105B`)
+- `sarvam-prism` scores category (`Action Item`, `Idea`, `Reading`, `Personal`), memory tier (`ephemeral`, `episodic`, `evergreen`), actionability, urgency (`1–5`), and reminder intent (`hasReminder`).
+- If memory tier confidence is below `0.85`, Sutra defaults safely to `episodic` and displays a 1-tap confirmation pill.
+- Reminder dates/times in English, Hindi, or Hinglish are extracted to exact local ISO-8601 timestamps. Users can schedule direct closed-app Web Push alerts (installed PWA, powered by `web-push` + Upstash QStash) or fall back to Google Calendar / `.ics` (Apple Calendar & Outlook).
+
+### 5. Ask Your Notes (`Sarvam 105B`)
+- Streaming Q&A across `evergreen` and `episodic` notes (including extracted details from logged scans), with clickable inline note citations and voice queries.
+
+### 6. Time-Aware Spoken Brief (`Sarvam Bulbul TTS` + `Sarvam 105B`)
+- Reads all unchecked active task items in complete sentences with time-aware greetings (Morning / Afternoon / Evening / Tonight's Brief).
+- Supports all 11 Bulbul v3 languages (`en-IN`, `hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `gu-IN`, `od-IN`, `pa-IN`) plus Hinglish code-mix, configured independently from voice input language in Settings.
+
+## Privacy & Architecture
+- **Frontend:** Next.js 15 (App Router), TypeScript, Tailwind CSS, Dexie.js (IndexedDB).
+- **Backend:** Thin server-side Next.js API Route Handlers calling Sarvam AI APIs so `SARVAM_API_KEY` stays secret.
+- **Storage:** All notes, voice audio blobs, and scanned images stay strictly in the user's browser. When scheduling a Web Push reminder, only the short notification title, target note path, and anonymous push endpoint pass through Upstash QStash.
+- **No login required.**
+
+## Author
+- **Creator:** [Ajeet Patel](https://ajeetpatel.dev)
+
+## Public URLs & Deep Links
+- `/` — Main Capture & Inbox
+- `/ask` — Ask Your Notes
+- `/scan` — Scan Preview
+- `/?capture=voice` — Launch directly into voice capture
+- `/?capture=scan` — Launch directly into camera/upload scan modal
+- `/?capture=type` — Launch directly into quick-type composer
+- `/robots.txt` — Crawl rules (allows search and AI answer engines; blocks `/api/`, `/notes/`, `/settings`)
+- `/sitemap.xml` — Public page sitemap
+- `/llms.txt` — Concise agent summary

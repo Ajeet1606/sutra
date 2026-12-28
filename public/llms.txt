@@ -1,0 +1,19 @@
+# Sutra
+
+> Zero-friction, local-first AI note-taking PWA powered by Sarvam AI. Capture thoughts by voice (English, Hindi, Hinglish, and 22 Indian languages), camera scan, or quick text—cleaned, distilled, and auto-filed into a 3-tier memory lifecycle with no folders and no login.
+
+## Pages
+- [Home & Capture Inbox](https://trysutra.vercel.app/): Voice recording, camera scan launcher, quick-type composer, time-aware spoken task brief, and auto-organized note feed.
+- [Ask Your Notes](https://trysutra.vercel.app/ask): Streaming Q&A over evergreen and episodic notes with clickable inline citations.
+- [Scan Preview](https://trysutra.vercel.app/scan): Handwritten/document OCR to Markdown and 1-line distillation for medicine boxes and product labels.
+
+## Full Reference
+- [llms-full.txt](https://trysutra.vercel.app/llms-full.txt): Complete product capabilities, Sarvam AI model pipeline, memory lifecycle rules, privacy architecture, and PWA shortcuts.
+
+## Key Facts
+- **Privacy / Storage:** Local-first IndexedDB (Dexie.js). No account, no login wall, no backend note database.
+- **Price:** Free web application / installable PWA.
+- **Languages:** English + 22 Indian languages for voice/scan input; 11 Indian languages + Hinglish for spoken task briefs.
+- **Reminders:** Automatic date/time extraction from English, Hindi, and Hinglish notes, with closed-app Web Push (via Upstash QStash) plus Google Calendar and `.ics` fallback.
+- **Deep Links:** `/?capture=voice`, `/?capture=scan`, `/?capture=type`.
+- **Author:** [Ajeet Patel](https://ajeetpatel.dev)
