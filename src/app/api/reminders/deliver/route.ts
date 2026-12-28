@@ -45,22 +45,27 @@ async function handler(request: Request) {
   }
 
   try {
-    await sendNotification(
+    const result = await sendNotification(
       payload.subscription,
       JSON.stringify({
         title: payload.title || "Sutra Reminder",
         body: payload.body || "Tap to open your note in Sutra.",
         url: payload.url || "/",
-      })
+      }),
+      {
+        urgency: "high",
+        TTL: 86400,
+      }
     );
-    return NextResponse.json({ delivered: true });
+    console.log("[/api/reminders/deliver] push accepted:", result.statusCode);
+    return NextResponse.json({ delivered: true, statusCode: result.statusCode });
   } catch (err) {
     const statusCode =
       typeof err === "object" && err !== null && "statusCode" in err
         ? Number((err as { statusCode?: unknown }).statusCode)
         : 500;
 
-    console.error("[/api/reminders/deliver] sendNotification failed:", err);
+    console.error("[/api/reminders/deliver] sendNotification failed:", statusCode, err);
 
     // Stop QStash retries for expired/unsubscribed browser endpoints
     if (statusCode === 404 || statusCode === 410) {
