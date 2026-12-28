@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, AudioLines, Bell, Loader2, Plus, X } from "lucide-react";
+import { ArrowLeft, AudioLines, Loader2, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import {
 } from "@/lib/db";
 import { BULBUL_LANGUAGES } from "@/lib/languages";
 import { runDemoHinglishVoicePipeline } from "@/lib/pipeline";
-import { isIosNeedsInstall, schedulePushReminder } from "@/lib/push";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { AppSettings, DEFAULT_SETTINGS } from "@/types/note";
 
@@ -22,7 +21,6 @@ export default function SettingsPage() {
   const [addingTerm, setAddingTerm] = useState(false);
   const [termDraft, setTermDraft] = useState("");
   const [isDemoRunning, setIsDemoRunning] = useState(false);
-  const [isTestingPush, setIsTestingPush] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [clearModalOpen, setClearModalOpen] = useState(false);
@@ -92,32 +90,6 @@ export default function SettingsPage() {
     a.remove();
     URL.revokeObjectURL(url);
     setStatusMessage(`Exported ${allNotes.length} notes as Markdown.`);
-  };
-
-  const handleTestPush = async () => {
-    setErrorMessage(null);
-    setStatusMessage(null);
-    if (isIosNeedsInstall()) {
-      setErrorMessage(
-        "On iPhone/iPad, install Sutra to your Home Screen first (Share → Add to Home Screen) to receive Sutra notifications."
-      );
-      return;
-    }
-    setIsTestingPush(true);
-    try {
-      await schedulePushReminder({
-        title: "Sutra Test Alert",
-        body: "Notifications are working — even when Sutra is closed.",
-        fireAtMs: Date.now() + 10_000,
-      });
-      setStatusMessage("Test notification scheduled — lock your screen or switch apps for 10 seconds.");
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Could not schedule test notification."
-      );
-    } finally {
-      setIsTestingPush(false);
-    }
   };
 
   const handleClearConfirm = async () => {
@@ -351,20 +323,6 @@ export default function SettingsPage() {
                 <AudioLines className="w-[18px] h-[18px]" strokeWidth={1.75} />
               )}
               <span>Try Sample Hinglish Voice Note</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isTestingPush}
-              onClick={() => void handleTestPush()}
-              className="w-full inline-flex items-center justify-center gap-sm rounded-md bg-surface-card text-on-surface-card border border-outline px-lg py-md font-label text-label-md hover:bg-surface-subtle disabled:opacity-60 transition-colors duration-state-change"
-            >
-              {isTestingPush ? (
-                <Loader2 className="w-[18px] h-[18px] animate-spin" />
-              ) : (
-                <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
-              )}
-              <span>Send Test Notification (10s)</span>
             </button>
 
             <button

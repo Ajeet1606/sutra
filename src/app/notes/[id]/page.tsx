@@ -205,7 +205,10 @@ export default function NoteDetailPage() {
 
   const handleDeleteConfirm = async () => {
     setDeleteModalOpen(false);
-    if (note.pushMessageId) {
+    if (
+      note.pushMessageId &&
+      (!note.pushScheduledAt || note.pushScheduledAt > Date.now())
+    ) {
       void cancelPushReminder(note.pushMessageId);
     }
     await db.notes.delete(note.id);

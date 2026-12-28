@@ -69,7 +69,9 @@ export async function toggleNoteDone(note: NoteRecord, done: boolean): Promise<v
     updates.deleteAt = done ? now + DAY_MS : undefined;
   }
   if (done && note.pushMessageId) {
-    void cancelPushReminder(note.pushMessageId);
+    if (!note.pushScheduledAt || note.pushScheduledAt > now) {
+      void cancelPushReminder(note.pushMessageId);
+    }
     updates.pushMessageId = undefined;
     updates.pushScheduledAt = undefined;
   }
