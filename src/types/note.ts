@@ -34,6 +34,8 @@ export interface NoteRecord {
   reminderTitle?: string; // concise calendar event title
   reminderTimeAssumed?: boolean; // true if only a date was spoken (defaulted to 9:00 AM)
   reminderConfidence?: number; // Prism hasReminder probability
+  pushMessageId?: string; // Upstash QStash messageId for cancel/reschedule
+  pushScheduledAt?: number; // epoch ms of active Web Push alert
   dictateCorrections?: Array<{ heard: string; wrote: string; source?: string }>;
   dictateRefined?: boolean; // true when Sarvam 105B refined the raw dictation
 }

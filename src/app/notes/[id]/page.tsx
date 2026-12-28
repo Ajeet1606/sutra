@@ -20,6 +20,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { ReminderPill } from "@/components/ReminderPill";
 import { db } from "@/lib/db";
+import { cancelPushReminder } from "@/lib/push";
 import {
   formatDuration,
   formatFullTimestamp,
@@ -204,6 +205,9 @@ export default function NoteDetailPage() {
 
   const handleDeleteConfirm = async () => {
     setDeleteModalOpen(false);
+    if (note.pushMessageId) {
+      void cancelPushReminder(note.pushMessageId);
+    }
     await db.notes.delete(note.id);
     router.push("/");
   };

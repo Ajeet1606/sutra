@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarPlus, Download, X } from "lucide-react";
+import { Bell, CalendarPlus, Check, Download, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   buildGoogleCalendarUrl,
@@ -10,6 +10,13 @@ import {
   toDatetimeLocalValue,
 } from "@/lib/calendar";
 import { db } from "@/lib/db";
+import {
+  cancelPushReminder,
+  isIosNeedsInstall,
+  isPushSupported,
+  isStandalonePwa,
+  schedulePushReminder,
+} from "@/lib/push";
 import { NoteRecord } from "@/types/note";
 
 interface ReminderPillProps {
@@ -27,9 +34,22 @@ function getDefaultReminderMs(): number {
 export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
   const [open, setOpen] = useState(false);
   const hasReminder = typeof note.reminderAt === "number" && Number.isFinite(note.reminderAt);
+  const hasActivePush = Boolean(note.pushMessageId && note.pushScheduledAt);
   const [draftValue, setDraftValue] = useState(() =>
     toDatetimeLocalValue(hasReminder ? (note.reminderAt as number) : getDefaultReminderMs())
   );
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [isStandalone, setIsStandalone] = useState(true);
+  const [iosNeedsInstall, setIosNeedsInstall] = useState(false);
+  const [pushSupported, setPushSupported] = useState(true);
+
+  useEffect(() => {
+    setIsStandalone(isStandalonePwa());
+    setIosNeedsInstall(isIosNeedsInstall());
+    setPushSupported(isPushSupported());
+  }, []);
 
   useEffect(() => {
     if (typeof note.reminderAt === "number" && Number.isFinite(note.reminderAt)) {
@@ -42,9 +62,15 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
   const activeMs = fromDatetimeLocalValue(draftValue) ?? note.reminderAt ?? getDefaultReminderMs();
   const eventTitle = note.reminderTitle || note.title;
   const eventDetails = note.cleanText;
+  const isRescheduleNeeded =
+    hasActivePush &&
+    typeof note.pushScheduledAt === "number" &&
+    Math.abs(activeMs - note.pushScheduledAt) > 60_000;
 
   const handleDateChange = async (value: string) => {
     setDraftValue(value);
+    setPushMessage(null);
+    setPushError(null);
     const ms = fromDatetimeLocalValue(value);
     if (!ms) return;
     await db.notes.update(note.id, {
@@ -58,6 +84,8 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
   const handleOpen = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setPushMessage(null);
+    setPushError(null);
     if (!hasReminder) {
       const initialMs = getDefaultReminderMs();
       setDraftValue(toDatetimeLocalValue(initialMs));
@@ -71,11 +99,61 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
     setOpen(true);
   };
 
+  const handleSchedulePush = async () => {
+    setPushError(null);
+    setPushMessage(null);
+    setIsScheduling(true);
+    try {
+      const { messageId } = await schedulePushReminder({
+        title: eventTitle,
+        body: eventDetails.slice(0, 140),
+        noteId: note.id,
+        fireAtMs: activeMs,
+        previousMessageId: note.pushMessageId,
+      });
+      await db.notes.update(note.id, {
+        reminderAt: activeMs,
+        reminderTitle: eventTitle,
+        pushMessageId: messageId,
+        pushScheduledAt: activeMs,
+        updatedAt: Date.now(),
+      });
+      setPushMessage(`Sutra alert scheduled for ${formatReminderPill(activeMs)}.`);
+    } catch (err) {
+      setPushError(
+        err instanceof Error
+          ? err.message
+          : "Could not schedule Sutra notification. Use Calendar below."
+      );
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleCancelPush = async () => {
+    setIsScheduling(true);
+    setPushError(null);
+    try {
+      await cancelPushReminder(note.pushMessageId);
+      await db.notes.update(note.id, {
+        pushMessageId: undefined,
+        pushScheduledAt: undefined,
+        updatedAt: Date.now(),
+      });
+      setPushMessage("Sutra alert cancelled.");
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
   const handleRemove = async () => {
+    await cancelPushReminder(note.pushMessageId);
     await db.notes.update(note.id, {
       reminderAt: undefined,
       reminderTitle: undefined,
       reminderTimeAssumed: undefined,
+      pushMessageId: undefined,
+      pushScheduledAt: undefined,
       updatedAt: Date.now(),
     });
     setOpen(false);
@@ -107,8 +185,8 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
         onClick={handleOpen}
         aria-label={
           hasReminder
-            ? `Reminder scheduled for ${formatReminderPill(note.reminderAt as number)}`
-            : "Add calendar reminder"
+            ? `Reminder set for ${formatReminderPill(note.reminderAt as number)}`
+            : "Add reminder"
         }
         className={`inline-flex items-center gap-1 rounded-full px-sm py-xs font-mono text-[10px] uppercase border transition-colors duration-state-change ${
           hasReminder
@@ -120,6 +198,7 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
         <span className="tabular-nums">
           {hasReminder ? formatReminderPill(note.reminderAt as number) : "Add Reminder"}
         </span>
+        {hasActivePush && <Check className="w-2.5 h-2.5 shrink-0" strokeWidth={2.5} />}
       </button>
 
       {open && (
@@ -135,16 +214,16 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
           <section
             role="dialog"
             aria-modal="true"
-            aria-label="Add reminder to calendar"
+            aria-label="Set reminder"
             onClick={(e) => e.stopPropagation()}
-            className="sheet-enter fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[680px] z-50 bg-surface-card rounded-t-sheet border-t border-x border-outline px-lg pt-md pb-2xl flex flex-col gap-lg"
+            className="sheet-enter fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[680px] z-50 bg-surface-card rounded-t-sheet border-t border-x border-outline px-lg pt-md pb-2xl flex flex-col gap-md max-h-[90vh] overflow-y-auto"
           >
             <div className="w-10 h-1 rounded-full bg-outline mx-auto" />
 
             <div className="flex items-center justify-between gap-md">
               <div className="flex items-center gap-xs text-on-surface-muted">
                 <Bell className="w-4 h-4" strokeWidth={1.75} />
-                <span className="font-mono text-mono-xs uppercase">CALENDAR REMINDER</span>
+                <span className="font-mono text-mono-xs uppercase">REMINDER</span>
               </div>
               <button
                 type="button"
@@ -179,11 +258,77 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
               />
             </label>
 
+            {/* Clear PWA Requirement Notice */}
+            {(!isStandalone || iosNeedsInstall || !pushSupported) && (
+              <div className="rounded-md bg-surface-subtle border border-outline px-md py-sm">
+                <p className="font-body text-body-sm text-on-surface-subtle text-pretty">
+                  Install Sutra as a PWA (<strong>Add to Home Screen</strong>) to get notifications directly from Sutra. Otherwise, your calendar app below will act as the fallback.
+                </p>
+              </div>
+            )}
+
+            {pushMessage && (
+              <div className="rounded-md bg-tag-idea/50 border border-outline px-md py-sm">
+                <p className="font-body text-body-sm text-on-tag-idea">{pushMessage}</p>
+              </div>
+            )}
+
+            {pushError && (
+              <div className="rounded-md bg-surface border border-recording/40 px-md py-sm">
+                <p className="font-body text-body-sm text-recording text-pretty">{pushError}</p>
+              </div>
+            )}
+
+            {/* Primary: Direct Sutra Web Push */}
+            <div className="flex flex-col gap-xs">
+              <button
+                type="button"
+                disabled={isScheduling || iosNeedsInstall || !pushSupported}
+                onClick={() => void handleSchedulePush()}
+                className="w-full inline-flex items-center justify-center gap-sm rounded-full bg-primary text-on-primary px-lg py-md font-label text-label-md hover:opacity-90 active:scale-[0.99] disabled:opacity-50 transition-all duration-state-change"
+              >
+                {isScheduling ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : hasActivePush && !isRescheduleNeeded ? (
+                  <Check className="w-4 h-4" strokeWidth={2} />
+                ) : (
+                  <Bell className="w-4 h-4" strokeWidth={1.75} />
+                )}
+                <span>
+                  {hasActivePush && !isRescheduleNeeded
+                    ? "Sutra alert scheduled"
+                    : hasActivePush
+                    ? "Update Sutra alert"
+                    : "Notify me via Sutra"}
+                </span>
+              </button>
+
+              {hasActivePush && (
+                <button
+                  type="button"
+                  disabled={isScheduling}
+                  onClick={() => void handleCancelPush()}
+                  className="self-center font-mono text-[10px] uppercase text-on-surface-muted underline underline-offset-4 hover:text-on-surface py-1"
+                >
+                  Cancel Sutra alert
+                </button>
+              )}
+            </div>
+
+            {/* Fallback: Calendar Apps */}
+            <div className="flex items-center gap-sm">
+              <span className="h-px flex-1 bg-outline" />
+              <span className="font-mono text-[10px] uppercase text-on-surface-muted">
+                Or use your calendar
+              </span>
+              <span className="h-px flex-1 bg-outline" />
+            </div>
+
             <div className="flex flex-col gap-sm">
               <button
                 type="button"
                 onClick={handleGoogleCalendar}
-                className="w-full inline-flex items-center justify-center gap-sm rounded-full bg-primary text-on-primary px-lg py-md font-label text-label-md hover:opacity-90 active:scale-[0.99] transition-all duration-state-change"
+                className="w-full inline-flex items-center justify-center gap-sm rounded-full bg-surface-card text-on-surface border border-outline px-lg py-sm font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change"
               >
                 <CalendarPlus className="w-4 h-4" strokeWidth={1.75} />
                 Add to Google Calendar
@@ -192,7 +337,7 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
               <button
                 type="button"
                 onClick={handleDownloadIcs}
-                className="w-full inline-flex items-center justify-center gap-sm rounded-full bg-surface-card text-on-surface border border-outline px-lg py-md font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change"
+                className="w-full inline-flex items-center justify-center gap-sm rounded-full bg-surface-card text-on-surface border border-outline px-lg py-sm font-label text-label-md hover:bg-surface-subtle transition-colors duration-state-change"
               >
                 <Download className="w-4 h-4" strokeWidth={1.75} />
                 Download .ics (Apple / Outlook)
@@ -206,10 +351,6 @@ export function ReminderPill({ note, allowAdd = false }: ReminderPillProps) {
                 Remove reminder
               </button>
             </div>
-
-            <p className="font-body text-body-sm text-on-surface-muted text-center">
-              Notifications are delivered reliably by your calendar app — even when Sutra is closed.
-            </p>
           </section>
         </>
       )}
